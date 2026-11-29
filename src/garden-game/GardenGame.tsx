@@ -31,9 +31,11 @@ import {
   SITE_IDS,
   autoplay,
   canStart,
+  changePick,
   dgFreeCap,
   growthMonths,
   monthsOf,
+  monthOf,
   mostOfBarrel,
   newSim,
   people,
@@ -97,10 +99,104 @@ const dayName = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateStri
 const shortDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const on = (e: Enabled) => SITE_IDS.filter((id) => e[id]);
 
-type Pause = { kind: 'month' } | { kind: 'dug'; id: DigId } | null;
+type Pause = { kind: 'month' } | { kind: 'dug'; id: DigId } | { kind: 'trouble'; site: SiteId; why: Why } | null;
+
+/** A way out when a pot starts wilting part-way through a month. */
+interface Fix {
+  key: string;
+  name: string;
+  sum: string;
+  swatch: Source | 'rain' | 'paid' | 'dig';
+  apply: (s: Sim) => Sim;
+}
+
+/** What can be done about a pot wilting today, from tomorrow; empty when nothing helps before next month. */
+function fixesFor(site: SiteId, why: Why, sim: Sim, days: GameDay[], months: Month[]): Fix[] {
+  const i = sim.played.length;
+  const m = monthOf(months, i);
+  if (m < 0 || !sim.picks[m]) return [];
+  const out: Fix[] = [];
+  const digFix = (id: DigId) => {
+    if (!canStart(sim).some((d) => d.id === id)) return;
+    const d = dig(id);
+    const ready = i + d.days < months[m].to;
+    out.push({
+      key: `dig-${id}`,
+      name: d.name,
+      sum: `${d.days === 1 ? 'an evening' : `${d.days} evenings`}${ready ? '' : ', done next month'}`,
+      swatch: 'dig',
+      apply: (s) => startDig(s, id),
+    });
+  };
+  if (site === 'madtown' && (why === 'dry' || why === 'slow')) {
+    const now = water(sim.picks[m].water);
+    let used = 0;
+    for (let k = months[m].from; k < i; k++) used += sim.played[k].pots.madtown?.green ?? 0;
+    const rest = days.slice(i, months[m].to);
+    const need = used + rest.reduce((a, d) => a + d.madtown, 0);
+    const busiest = Math.max(0, ...rest.map((d) => d.madtown));
+    if (why === 'dry' && now.id !== TAP.id) out.push({ key: 'tap', name: 'Switch to the tap', sum: 'pay per drop from tomorrow', swatch: 'tap', apply: (s) => changePick(s, months, { water: TAP.id }) });
+    const bigger = BARRELS.filter((b) => b.flat > now.flat && b.holds > now.holds - 1);
+    const fits = bigger.find((b) => b.holds >= need && dbDailyLimit(b.perSecond) >= busiest) ?? (why === 'slow' ? bigger.find((b) => b.perSecond > now.perSecond) : bigger.at(-1));
+    if (fits) {
+      out.push({
+        key: fits.id,
+        name: `A bigger barrel, ${fits.size}`,
+        sum: `${money(fits.flat - (sourceOf(now.id) === 'barrel' ? now.flat : 0))} more this month`,
+        swatch: 'barrel',
+        apply: (s) => changePick(s, months, { water: fits.id }),
+      });
+    }
+    digFix('rooms');
+  }
+  if (site === 'madtown' && why === 'freeWell') digFix('move');
+  if (site === 'madtown' && why === 'room') digFix('split');
+  if (site === 'dg' && (why === 'dgOld' || why === 'dgNew')) {
+    if (!sim.picks[m].dgPaid) out.push({ key: 'paid', name: 'Move to Workers Paid', sum: '$5 for the month, no daily cap', swatch: 'paid', apply: (s) => changePick(s, months, { dgPaid: true }) });
+    digFix('ledger');
+  }
+  return out;
+}
+
+const TROUBLE: Record<Why, { title: string; body: (n: string) => string }> = {
+  dry: { title: 'madtown ran out of water.', body: (n) => `The month’s water is gone, so the site can’t answer anyone until the 1st. About ${n} people today got an error page.` },
+  slow: {
+    title: 'madtown’s database can’t keep up.',
+    body: (n) => `Every open tab asks it 15 times a minute. At the busy hour that’s more calls a second than the plan answers, so about ${n} people today got errors.`,
+  },
+  freeWell: { title: 'The free well runs dry by evening.', body: (n) => `Cloudflare’s free plan stops at 100,000 requests a day. About ${n} people today came after it did.` },
+  room: { title: 'madtown’s room is full.', body: (n) => `One room holds about ${big(ROOM_DAILY_LIMIT)} people a day. About ${n} more couldn’t get in.` },
+  dgOld: {
+    title: 'Dungeon Garden hit the free plan’s limit.',
+    body: (n) => `Older tables re-read their whole ledger on every wake, so the free plan fits about ${DG.freeSessionsOld} sessions a day. ${n} players got turned away today.`,
+  },
+  dgNew: { title: 'Dungeon Garden hit the free plan’s limit.', body: (n) => `The free plan fits about ${DG.freeSessionsNew} sessions a day. ${n} players got turned away today.` },
+};
+
+/** Round up to two significant figures, for a target that reads like a number a person picked. */
+const roundUp = (n: number) => {
+  if (n <= 0) return 0;
+  const p = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1);
+  return Math.ceil(n / p) * p;
+};
+export interface Goals {
+  served: number;
+  usd: number;
+  evenings: number;
+}
+/** The three stars: serve nearly everyone, spend no more than a bit over the full plan, and dig no more evenings than it does. */
+const goalsOf = (plan: Totals, planEvenings: number): Goals => ({ served: 99, usd: roundUp(plan.usd * 1.25), evenings: planEvenings });
+const starsOf = (t: Totals, evenings: number, g: Goals) => {
+  const served = t.people ? (t.green / t.people) * 100 : 100;
+  return [served >= g.served, t.usd <= g.usd, evenings <= g.evenings];
+};
+const RANK = ['Brown thumb', 'Weekend gardener', 'Green thumb', 'Head gardener'];
+const withGrowth = (d: GameDay[]) => [...d, ...growthMonths(d)];
 
 export function GardenGame({ days: realDays }: { days: GameDay[] }) {
-  const [days, setDays] = useState(realDays);
+  const [growOn, setGrowOn] = useState(true);
+  const [days, setDays] = useState(() => withGrowth(realDays));
+  const [asked, setAsked] = useState<string[]>([]); // "month:site" troubles already shown
   const months = useMemo(() => monthsOf(days), [days]);
   const [enabled, setEnabled] = useState<Enabled>({ madtown: true, dg: true, cg: true });
   const [started, setStarted] = useState(false);
@@ -127,7 +223,16 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
         ? { kind: 'dug', id: lastFinished }
         : sim.picks.length <= current
           ? { kind: 'month' }
-          : null;
+          : troubleAt();
+  function troubleAt(): Pause {
+    const last = sim.played.at(-1);
+    if (!last || done <= months[current].from) return null;
+    for (const id of SITE_IDS) {
+      const p = last.pots[id];
+      if (p?.wilted && p.why && !asked.includes(`${current}:${id}`) && fixesFor(id, p.why, sim, days, months).length) return { kind: 'trouble', site: id, why: p.why };
+    }
+    return null;
+  }
   const grown = days.some((d) => d.madeUp);
   const realDaysCount = days.filter((d) => !d.madeUp).length;
 
@@ -315,6 +420,7 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
   );
 
   const begin = () => {
+    setAsked([]);
     setSim(newSim(enabled));
     setStarted(true);
     setNote(null);
@@ -334,7 +440,8 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
     if (id) setSim((s) => startDig(s, id));
   };
   const restart = () => {
-    setDays(realDays);
+    setDays(growOn ? withGrowth(realDays) : realDays);
+    setAsked([]);
     setSim(newSim(enabled));
     setAck(-1);
     setChoice({ water: BARRELS[0].id, dgPaid: false, dig: null });
@@ -372,6 +479,28 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pause?.kind, current, choice, barrel, sim.played.length, sim.built, sim.digging, days, months]);
 
+  // when a pot starts wilting part-way through a month: each way out, played to the month's end
+  const trouble = useMemo(() => {
+    if (pause?.kind !== 'trouble' || !m) return null;
+    // only the pot in trouble, so another pot's wilting doesn't muddy the choice
+    const site = pause.site;
+    const rest = (s: Sim) => {
+      for (let i = s.played.length; i < m.to; i++) s = playDay(s, days, months, i);
+      const p = totalsOf(s.played, days, done, m.to).pots[site]!;
+      return { usd: p.waterUsd + p.greenhouseUsd, wilted: p.wilted, people: p.people };
+    };
+    const fixes = fixesFor(pause.site, pause.why, sim, days, months);
+    return { fixes: fixes.map((f) => ({ ...f, out: rest(f.apply(sim)) })), wilt: rest(sim) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pause?.kind, done, sim.picks, sim.digging, days, months]);
+  const resolve = (fix: Fix | null) => {
+    if (pause?.kind !== 'trouble') return;
+    setAsked((a) => [...a, `${current}:${pause.site}`]);
+    setNote(null);
+    if (fix) setSim((s) => fix.apply(s));
+  };
+  const goals = goalsOf(totalsOf(plan.played, days), plan.evenings);
+
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     const step = (box.width - 28) / Math.max(1, days.length - 1);
@@ -380,7 +509,21 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
     else setTip(null);
   };
 
-  if (!started) return <Intro days={days} enabled={enabled} setEnabled={setEnabled} onStart={begin} />;
+  if (!started)
+    return (
+      <Intro
+        days={realDays}
+        enabled={enabled}
+        setEnabled={setEnabled}
+        grow={growOn}
+        setGrow={(g) => {
+          setGrowOn(g);
+          setDays(g ? withGrowth(realDays) : realDays);
+        }}
+        goals={goals}
+        onStart={begin}
+      />
+    );
 
   const t = sim.played[tip?.i ?? -1];
   const lastDay = !pause && !over ? sim.played.at(-1) : undefined;
@@ -417,6 +560,7 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
             <small>{sim.digging ? `digging: ${sim.digging.left} to go` : 'spent digging'}</small>
           </div>
         </dl>
+        <GoalRow goals={goals} t={totals} evenings={sim.evenings} final={over} />
       </div>
 
       <div className="gg-bed">
@@ -493,6 +637,12 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
             <h2 id="gg-pick-title">{current === 0 ? `Plan ${m.name}` : `${m.name}: keep your plan, or change it?`}</h2>
             {lastMonth && <Bill name={lastMonth.name} t={totalsOf(sim.played, days, lastMonth.from, lastMonth.to)} />}
             <MonthAhead days={days} m={m} sim={sim} />
+            {grown && !days[m.from].madeUp && (
+              <p className="gg-coming">
+                Coming up: {months.filter((mo) => days[mo.from].madeUp).length} made-up months, 10× to 10,000× the people. The big digs take weeks, so start them
+                before you need them.
+              </p>
+            )}
           </header>
 
           {enabled.madtown && (
@@ -622,6 +772,34 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
         </section>
       )}
 
+      {pause?.kind === 'trouble' && trouble && (
+        <section className="gg-plan is-trouble" aria-labelledby="gg-trouble-title">
+          <header className="gg-plan-head">
+            <p className="gg-plan-kicker">
+              {dayName(days[done - 1].date)} · {SITE[pause.site].name}
+            </p>
+            <h2 id="gg-trouble-title">{TROUBLE[pause.why].title}</h2>
+            <p className="gg-step">{TROUBLE[pause.why].body(big(sim.played[done - 1].pots[pause.site]?.wilted ?? 0))} What now? Each choice shows {SITE[pause.site].short} for the rest of {m?.name}.</p>
+          </header>
+          <div className="gg-options">
+            {trouble.fixes.map((f) => (
+              <button key={f.key} type="button" className="gg-option is-button" onClick={() => resolve(f)}>
+                {f.swatch === 'dig' ? <Icon kind="spade" /> : <Swatch kind={f.swatch} />}
+                <span className="gg-option-name">{f.name}</span>
+                <span className="gg-option-sum">{f.sum}</span>
+                <Outcome usd={f.out.usd} wilted={f.out.wilted} people={f.out.people} known />
+              </button>
+            ))}
+            <button type="button" className="gg-option is-button is-wilt" onClick={() => resolve(null)}>
+              <Swatch kind="rain" />
+              <span className="gg-option-name">Let it wilt</span>
+              <span className="gg-option-sum">change nothing until next month</span>
+              <Outcome usd={trouble.wilt.usd} wilted={trouble.wilt.wilted} people={trouble.wilt.people} known />
+            </button>
+          </div>
+        </section>
+      )}
+
       {pause?.kind === 'dug' && (
         <section className="gg-plan" aria-labelledby="gg-dug-title">
           <header className="gg-plan-head">
@@ -660,6 +838,7 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
           played={sim.played}
           realDays={realDaysCount}
           grown={grown}
+          goals={goals}
           onGrow={grow}
           onRestart={restart}
         />
@@ -732,8 +911,37 @@ function Swatch({ kind }: { kind: Source | 'rain' | 'paid' }) {
   return <i className="gg-swatch" style={{ background: SOURCE_COLOR[kind] }} aria-hidden="true" />;
 }
 
-function Intro(props: { days: GameDay[]; enabled: Enabled; setEnabled: (e: Enabled) => void; onStart: () => void }) {
-  const { days, enabled, setEnabled } = props;
+/** The three stars, live: green once earned for good, red once lost for good, plain while it could go either way. */
+function GoalRow({ goals, t, evenings, final }: { goals: Goals; t: Totals; evenings: number; final: boolean }) {
+  const [served, cheap, quick] = starsOf(t, evenings, goals);
+  // spending and evenings only go up, so a miss is for good; served can still recover
+  const items: [string, boolean | null | 'warn'][] = [
+    [`Serve ${goals.served}%`, final ? served : served ? null : 'warn'],
+    [`Spend under ${money(goals.usd)}`, cheap ? (final ? true : null) : false],
+    [`Dig ${goals.evenings} evenings or fewer`, quick ? (final ? true : null) : false],
+  ];
+  return (
+    <ul className="gg-goals" aria-label="Stars">
+      {items.map(([label, state]) => (
+        <li key={label} className={state === true ? 'is-won' : state === false ? 'is-lost' : state === 'warn' ? 'is-warn' : ''}>
+          <span aria-hidden="true">{state === false ? '☆' : '★'}</span> {label}
+          {state === false && <span className="gg-sr"> (missed)</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Intro(props: {
+  days: GameDay[];
+  enabled: Enabled;
+  setEnabled: (e: Enabled) => void;
+  grow: boolean;
+  setGrow: (g: boolean) => void;
+  goals: Goals;
+  onStart: () => void;
+}) {
+  const { days, enabled, setEnabled, goals } = props;
   const first = days[0];
   const last = days.at(-1)!;
   const count = on(enabled).length;
@@ -756,14 +964,33 @@ function Intro(props: { days: GameDay[]; enabled: Enabled; setEnabled: (e: Enabl
         <li>
           <Icon kind="spade" />
           <p>
-            <b>Dig to fix leaks.</b> The digs are real fixes I&apos;ve planned. They cut the bill but cost your evenings.
+            <b>Dig to fix leaks.</b> The digs are real fixes I&apos;ve planned. They cut the bill but cost your evenings, and big ones take weeks.
+          </p>
+        </li>
+        <li>
+          <Icon kind="house" />
+          <p>
+            <b>When something breaks, you choose.</b> The game stops the day a pot starts wilting, and shows what each way out would cost.
           </p>
         </li>
       </ol>
-      <p className="gg-goal">
-        <b>Win by</b> serving everyone, for less money than I spend. {days.length} real days ({shortDate(first.date)} to {shortDate(last.date)}) play in about two
-        minutes; then you can grow it to millions.
-      </p>
+      <div className="gg-goal">
+        <p>
+          <b>Three stars</b> to win. Each target is what doing every dig from day one would take, with a little room.
+        </p>
+        <ul className="gg-goals is-intro">
+          <li>★ Serve {goals.served}% of people</li>
+          <li>★ Spend under {money(goals.usd)}</li>
+          <li>★ Dig {goals.evenings} evenings or fewer</li>
+        </ul>
+      </div>
+      <label className={`gg-grow-pick${props.grow ? ' is-on' : ''}`}>
+        <input type="checkbox" checked={props.grow} onChange={(e) => props.setGrow(e.target.checked)} />
+        <span>
+          <b>Grow it to millions</b> {days.length} real days ({shortDate(first.date)} to {shortDate(last.date)}), then four made-up months at 10×, 100×, 1,000× and
+          10,000× the people. The prices stay real.
+        </span>
+      </label>
 
       <fieldset className="gg-pots">
         <legend>Your pots</legend>
@@ -910,10 +1137,13 @@ function End(props: {
   played: Played[];
   realDays: number;
   grown: boolean;
+  goals: Goals;
   onGrow: () => void;
   onRestart: () => void;
 }) {
-  const { you, mine, plan, mineBarrel, months, days, grown, enabled } = props;
+  const { you, mine, plan, mineBarrel, months, days, grown, enabled, goals } = props;
+  const stars = starsOf(you, props.youEvenings, goals);
+  const won = stars.filter(Boolean).length;
   const n = months.length;
   const span = grown ? `${n} months, ${months.filter((m) => days[m.from].madeUp).length} of them made up` : `${n} months, ${props.realDays} days`;
   const rows: [string, Totals, number][] = [
@@ -924,6 +1154,10 @@ function End(props: {
   const beatMe = you.wilted <= mine.wilted && you.usd < mine.usd;
   return (
     <section className="gg-end" aria-labelledby="gg-end-title">
+      <p className="gg-stars" aria-label={`${won} of 3 stars`}>
+        <span aria-hidden="true">{stars.map((st) => (st ? '★' : '☆')).join('')}</span> {RANK[won]}
+      </p>
+      <GoalRow goals={goals} t={you} evenings={props.youEvenings} final />
       <h2 id="gg-end-title">
         {you.wilted === 0 ? 'Everyone got served.' : `${big(you.wilted)} people got no water.`} {money(per1000(you.usd, you.people))} per 1,000 visits.
       </h2>

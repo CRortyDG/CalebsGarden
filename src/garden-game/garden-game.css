@@ -984,7 +984,7 @@ ul.gg-ahead li em {
 /* the intro, shorter */
 .gg-steps {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   margin: 0 0 16px;
   padding: 0;
@@ -1094,4 +1094,135 @@ ul.gg-ahead li em {
 .gg-outcome small {
   font: 400 0.68rem var(--mono);
   color: var(--gg-dim);
+}
+
+/* v6: stars, trouble mid-month, growth from the start */
+.gg-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.gg-goals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gg-goals li {
+  padding: 3px 10px;
+  border: 1px solid var(--gg-line);
+  border-radius: 999px;
+  font: 400 0.72rem var(--mono);
+  color: var(--gg-soft);
+}
+.gg-goals li span {
+  color: var(--gg-dim);
+}
+.gg-goals li.is-won {
+  border-color: var(--gg-leaf);
+  color: var(--gg-text);
+}
+.gg-goals li.is-won span {
+  color: var(--gg-bud);
+}
+.gg-goals li.is-warn {
+  border-color: var(--gg-dry);
+}
+.gg-goals li.is-lost {
+  color: var(--gg-dim);
+  text-decoration: line-through;
+}
+.gg-goals.is-intro {
+  margin-top: 8px;
+}
+.gg-goals.is-intro li {
+  color: var(--gg-text);
+}
+.gg-goal p {
+  margin: 0;
+}
+.gg-grow-pick {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px dashed var(--gg-line);
+  border-radius: 8px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--gg-soft);
+  cursor: pointer;
+}
+.gg-grow-pick.is-on {
+  border-style: solid;
+  border-color: var(--gg-bud);
+  background: rgba(240, 179, 92, 0.06);
+}
+.gg-grow-pick input {
+  margin-top: 4px;
+  accent-color: var(--gg-bud);
+}
+.gg-grow-pick b {
+  display: block;
+  color: var(--gg-text);
+}
+.gg-coming {
+  margin: 8px 0 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--gg-bud);
+  font-size: 0.86rem;
+  color: var(--gg-soft);
+}
+.gg-plan.is-trouble {
+  border-color: var(--gg-dry);
+}
+.gg-plan.is-trouble .gg-plan-kicker {
+  color: var(--gg-dry);
+}
+.gg-plan.is-trouble .gg-options {
+  margin-top: 4px;
+}
+.gg-option.is-button {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.gg-option.is-button:focus-visible {
+  outline: 2px solid var(--gg-leaf);
+  outline-offset: 2px;
+}
+.gg-option.is-wilt {
+  border-style: dashed;
+}
+.gg-option .gg-icon {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.gg-stars {
+  margin: 0 0 8px;
+  font: 600 1rem var(--display);
+  color: var(--gg-text);
+}
+.gg-stars span {
+  margin-right: 6px;
+  font-size: 1.5rem;
+  letter-spacing: 0.08em;
+  color: var(--gg-bud);
+}
+.gg-end > .gg-goals {
+  margin-bottom: 14px;
+}
+@media (max-width: 980px) and (min-width: 641px) {
+  .gg-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
