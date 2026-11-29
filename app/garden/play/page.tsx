@@ -45,10 +45,14 @@ export default async function GardenPlayPage() {
         <p>madtown.today&apos;s numbers couldn&apos;t be read just now. The garden tries again every 15 minutes.</p>
       )}
 
-      <h2>How the numbers work</h2>
+      <details className="gg-how">
+        <summary>
+          <h2>How the numbers work</h2>
+          <span>Where every number comes from, and what isn&apos;t counted</span>
+        </summary>
       <p>
         The visitors are real: madtown.today&apos;s daily counts, the same ones behind <Link href="/madtown">day by day</Link>. A visitor is one browser on one
-        Madison day, and a leaf is {LEAF} of them. After the real months you can grow it: four made-up months at 10, 100, 1,000 and 10,000 times the last four weeks, up to a few million people a day. They say they're made up; the prices and limits are real.
+        Madison day, and on madtown a leaf is {LEAF} of them (the smaller pots use smaller leaves, and each pot says how many). After the real months you can grow it: four made-up months at 10, 100, 1,000 and 10,000 times the last four weeks, up to a few million people a day. They say they're made up; the prices and limits are real.
       </p>
       <p>
         Dungeon Garden and calebs.garden don&apos;t publish counts, so they play an example: ten tables of six playing one night a week each, and a few dozen
@@ -73,6 +77,7 @@ export default async function GardenPlayPage() {
         out around 1.4 million people a day, at my guess of 20 room events a person. Workers charge for requests and CPU time but not bandwidth. Vercel&apos;s
         bandwidth past what the plan includes isn&apos;t counted, so its big-month bills are, if anything, low. Prices and limits were checked on 29 November 2026.
       </p>
+      </details>
     </main>
   );
 }

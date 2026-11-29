@@ -598,3 +598,500 @@ ul.gg-ahead li {
 .gg-end .gg-span {
   margin-top: -6px !important;
 }
+
+/* ---- v5: a clearer board, pots at a glance, and one compact plan card a month ---- */
+.gg {
+  --gg-text: #e9f0df;
+  --gg-soft: #b8c9a8;
+  --gg-dim: #8fa283;
+  --gg-ok: #9fcf7a;
+  --gg-dig: #8fd0e0;
+}
+
+/* the scoreboard: three numbers that decide the game, and where you are in it */
+.gg-board {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gg-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font: 400 0.78rem var(--mono);
+  color: var(--gg-dim);
+}
+.gg-when span:first-child {
+  color: var(--gg-text);
+  font-weight: 600;
+}
+.gg-progress {
+  flex: 1 1 120px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--gg-line);
+  overflow: hidden;
+}
+.gg-progress i {
+  display: block;
+  height: 100%;
+  background: var(--gg-leaf);
+  transition: width 0.2s linear;
+}
+.gg-score {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.gg-score > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--gg-line);
+  border-radius: 10px;
+  background: var(--gg-card);
+}
+.gg-score dt {
+  font: 500 0.66rem var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gg-dim);
+}
+.gg-score dd {
+  margin: 0;
+  font: 700 clamp(1.3rem, 3.4vw, 1.75rem) / 1.1 var(--display);
+  color: var(--gg-text);
+}
+.gg-score small {
+  font: 400 0.72rem var(--mono);
+  color: var(--gg-soft);
+}
+.gg-score .is-bad dd,
+.gg-score .is-bad small {
+  color: var(--gg-dry);
+}
+
+/* the pots, as they are right now */
+.gg-pots-now {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gg-potnow {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--gg-line);
+  border-radius: 10px;
+  font: 400 0.74rem/1.35 var(--mono);
+  color: var(--gg-soft);
+}
+.gg-potnow.is-bad {
+  border-color: var(--gg-dry);
+}
+.gg-potnow-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gg-potnow-name b {
+  font: 600 0.92rem var(--display);
+  color: var(--gg-text);
+}
+.gg-potnow-name em,
+.gg-pot em {
+  font: normal 400 0.66rem var(--mono);
+  color: var(--gg-bud);
+}
+.gg-potnow-spent {
+  color: var(--gg-text);
+}
+.gg-potnow-state {
+  color: var(--gg-ok);
+}
+.gg-potnow.is-bad .gg-potnow-state {
+  color: var(--gg-dry);
+}
+.gg-swatch {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.gg-meter {
+  position: relative;
+  display: block;
+  height: 6px;
+  margin: 3px 0;
+  border-radius: 3px;
+  background: var(--gg-line);
+  overflow: hidden;
+}
+.gg-meter i {
+  display: block;
+  height: 100%;
+  background: var(--gg-water);
+}
+.gg-meter.is-unknown {
+  height: auto;
+  margin: 0;
+  background: none;
+  color: var(--gg-dim);
+}
+
+.gg-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.gg-speed {
+  padding: 6px 12px;
+  border: 1px solid var(--gg-line);
+  border-radius: 999px;
+  background: var(--gg-card);
+  font: 500 0.76rem var(--mono);
+  color: var(--gg-text);
+  cursor: pointer;
+}
+.gg-speed[aria-pressed='true'] {
+  border-color: var(--gg-leaf);
+}
+
+/* the plan card: one month's choices, each showing what it would do */
+.gg-plan {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--gg-leaf);
+  border-radius: 14px;
+  background: var(--gg-card);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  scroll-margin-top: 16px;
+}
+.gg-plan-head h2 {
+  margin: 2px 0 8px;
+  font-size: 1.35rem;
+}
+.gg-plan-kicker {
+  margin: 0;
+  font: 500 0.68rem var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gg-leaf);
+}
+.gg-plan .gg-month-done {
+  margin: 0 0 8px;
+}
+ul.gg-ahead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+ul.gg-ahead li {
+  margin: 0;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--gg-sky);
+  font: 400 0.74rem var(--mono);
+  color: var(--gg-text);
+}
+ul.gg-ahead li span {
+  color: var(--gg-dim);
+}
+ul.gg-ahead li em {
+  font-style: normal;
+  color: var(--gg-bud);
+}
+.gg-site,
+.gg-digs {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+.gg-site legend,
+.gg-digs legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 0.95rem;
+}
+.gg-site legend b,
+.gg-digs legend b {
+  color: var(--gg-text);
+}
+.gg-site legend span,
+.gg-digs legend span {
+  margin-left: 4px;
+  font: 400 0.72rem var(--mono);
+  color: var(--gg-dim);
+}
+.gg-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.gg-options.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gg-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--gg-line);
+  border-radius: 10px;
+  background: var(--gg-sky);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.gg-option:hover {
+  border-color: var(--gg-dim);
+}
+.gg-option.is-on {
+  border-color: var(--gg-leaf);
+  background: rgba(121, 168, 82, 0.1);
+  box-shadow: inset 0 0 0 1px var(--gg-leaf);
+}
+.gg-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.gg-option:has(input:focus-visible) {
+  outline: 2px solid var(--gg-leaf);
+  outline-offset: 2px;
+}
+.gg-option-name {
+  font: 600 0.95rem var(--display);
+  color: var(--gg-text);
+}
+.gg-option-sum {
+  grid-column: 2;
+  font: 400 0.72rem var(--mono);
+  color: var(--gg-soft);
+}
+.gg-option .gg-outcome {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--gg-line);
+}
+.gg-outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font: 400 0.74rem var(--mono);
+  color: var(--gg-soft);
+}
+.gg-outcome b {
+  font: 700 1rem var(--display);
+  color: var(--gg-text);
+}
+.gg-outcome em {
+  font-style: normal;
+  color: var(--gg-dry);
+}
+.gg-outcome em.is-ok {
+  color: var(--gg-ok);
+}
+.gg-outcome em.is-unknown {
+  color: var(--gg-dim);
+}
+.gg-explain-one {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 8px 0 0;
+  font-size: 0.88rem;
+  color: var(--gg-soft);
+}
+.gg-real {
+  margin-top: 6px;
+  font: 400 0.72rem/1.45 var(--mono);
+  color: var(--gg-dim);
+}
+.gg-real summary {
+  cursor: pointer;
+  color: var(--gg-soft);
+}
+.gg-real p {
+  margin: 6px 0 0;
+}
+.gg-fixed {
+  margin: 14px 0 0;
+  font-size: 0.9rem;
+  color: var(--gg-soft);
+}
+.gg-fixed b {
+  color: var(--gg-text);
+}
+.gg-dig-list {
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+.gg-dig {
+  gap: 3px;
+  padding: 10px 12px 10px 36px;
+  background: var(--gg-sky);
+}
+.gg-dig.is-button {
+  padding-left: 12px;
+  border-style: solid;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.gg-dig.is-button:hover {
+  border-color: var(--gg-dig);
+}
+.gg-dig-meta {
+  font: 400 0.7rem var(--mono);
+  color: var(--gg-dig);
+}
+.gg-dig-pitch {
+  font-size: 0.84rem;
+  color: var(--gg-soft);
+}
+.gg-go-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--gg-line);
+}
+.gg-go-row .gg-go {
+  margin: 0;
+}
+
+/* the intro, shorter */
+.gg-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.gg-steps li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gg-steps p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.gg-steps b {
+  display: block;
+  color: var(--gg-text);
+}
+.gg-pots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gg-pots legend {
+  width: 100%;
+}
+.gg-pot {
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+}
+.gg-pot input {
+  margin: 0;
+}
+.gg-start {
+  font-size: 1rem;
+}
+
+@media (max-width: 640px) {
+  .gg-score {
+    gap: 6px;
+  }
+  .gg-score > div {
+    padding: 8px;
+  }
+  .gg-options,
+  .gg-options.is-two,
+  .gg-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gg-plan {
+    padding: 14px;
+  }
+  /* on a phone each option is one row: name and price on the left, what it would do on the right */
+  .gg-option {
+    grid-template-columns: auto 1fr auto;
+    padding: 9px 11px;
+  }
+  .gg-option .gg-outcome {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    text-align: right;
+  }
+  .gg-option-sum {
+    grid-column: 2;
+  }
+  .gg-dig-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.gg-how {
+  margin-top: 8px;
+}
+.gg-how summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.gg-how summary::-webkit-details-marker {
+  display: none;
+}
+.gg-how summary h2 {
+  margin: 0;
+}
+.gg-how summary h2::after {
+  content: ' +';
+  color: #8fa283;
+}
+.gg-how[open] summary h2::after {
+  content: ' –';
+}
+.gg-how summary span {
+  font: 400 0.78rem var(--mono);
+  color: #8fa283;
+}
+.gg-outcome small {
+  font: 400 0.68rem var(--mono);
+  color: var(--gg-dim);
+}

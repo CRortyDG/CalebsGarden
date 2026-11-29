@@ -161,7 +161,8 @@ export function monthsOf(days: GameDay[]): Month[] {
 
 /** Digs that could be started now, for the pots that are on. */
 export const canStart = (s: Sim) =>
-  s.digging ? [] : DIGS.filter((d) => s.enabled[d.site] && !s.built[d.id] && (!d.after || s.built[d.after]));
+  // a meter is pointless once the well replaces the barrel
+  s.digging ? [] : DIGS.filter((d) => s.enabled[d.site] && !s.built[d.id] && (!d.after || s.built[d.after]) && !(d.id === 'meter' && s.built.rooms));
 
 export function startDig(s: Sim, id: DigId): Sim {
   return { ...s, digging: { id, left: dig(id).days } };

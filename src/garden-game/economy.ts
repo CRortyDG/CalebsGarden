@@ -150,7 +150,7 @@ export const DIGS: Dig[] = [
     site: 'madtown',
     name: 'Put a meter on the pot',
     days: 1,
-    pitch: 'See how much water is left before it runs out.',
+    pitch: 'See how much water is left, and whether the month\u2019s water will last before you pick it.',
     real: 'Dungeon Garden’s idea: every DM sees what their table costs against the free tier. madtown has no such screen yet.',
     done: 'The meter is on. The tank in the corner now shows the water left.',
   },

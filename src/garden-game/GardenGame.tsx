@@ -56,6 +56,8 @@ export type { GameDay } from './sim';
 
 /** One leaf is this many people. */
 export const LEAF = 10;
+/** The smaller pots get smaller leaves, so a game night still looks like a plant. */
+const LEAF_OF: Record<SiteId, number> = { madtown: LEAF, dg: 1, cg: 2 };
 const DAY_MS = 190;
 
 const SITE: Record<SiteId, { name: string; short: string; real: boolean; what: string }> = {
@@ -128,6 +130,12 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
           : null;
   const grown = days.some((d) => d.madeUp);
   const realDaysCount = days.filter((d) => !d.madeUp).length;
+
+  // bring each month's plan card into view when it opens (not the very first one, which is already there)
+  useEffect(() => {
+    if (!pause || sim.played.length === 0) return;
+    document.querySelector('.gg-plan')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+  }, [pause?.kind, sim.played.length]);
 
   // play the next day when nothing is waiting on the player
   useEffect(() => {
@@ -212,7 +220,11 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
         ctx.fillRect(0, ground, w, 6);
         // the pot's name
         ctx.fillStyle = '#b8c9a8';
-        ctx.fillText(`${SITE[site].name.toUpperCase()}${SITE[site].real ? '' : ' (EXAMPLE)'}`, 8, top0 + 6);
+        ctx.fillText(
+          `${SITE[site].name.toUpperCase()}${SITE[site].real ? '' : ' (EXAMPLE)'} · A LEAF = ${LEAF_OF[site]} ${LEAF_OF[site] === 1 ? 'PERSON' : 'PEOPLE'}`,
+          8,
+          top0 + 6,
+        );
 
         for (let i = 0; i < played.length; i++) {
           const d = days[i];
@@ -244,7 +256,7 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
 
           // leaves: green from the bottom up, wilted at the top; busy days cap the leaves drawn,
           // so a leaf there stands for more people, and the share stays true
-          const leaves = Math.min(Math.max(1, Math.round(total / LEAF)), Math.max(8, Math.floor(room / 3)));
+          const leaves = Math.min(Math.max(1, Math.round(total / LEAF_OF[site])), Math.max(8, Math.floor(room / 3)));
           const greenLeaves = Math.round((r.green / total) * leaves);
           const shown = Math.ceil(leaves * grow);
           const len = Math.max(3.5, Math.min(8, step * 0.75));
@@ -336,18 +348,29 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
   };
 
   const m = current < months.length ? months[current] : null;
-  const pick = m ? sim.picks[current] : undefined;
+  // while a month is being planned, the pots still show last month's setup
+  const pick = m ? (sim.picks[current] ?? sim.picks.at(-1)) : undefined;
   const source: Source | null = !enabled.madtown ? null : sim.built.rooms ? 'well' : pick ? sourceOf(pick.water) : null;
-  const tank =
-    source && !pause && !over
-      ? source === 'well'
-        ? { label: sim.built.move ? 'no limit' : `${big(WELL_DAILY_VISITS)}/day`, fill: 1, title: 'madtown’s well' }
-        : source === 'tap'
-          ? { label: 'on tap', fill: 1, title: 'the tap never runs dry' }
-          : sim.built.meter
-            ? { label: big(sim.waterLeft), fill: sim.waterLeft / water(pick!.water).holds, title: 'visits of water left' }
-            : { label: '?', fill: -1, title: 'no meter: you can’t see it' }
-      : null;
+
+  // The forecast: play the coming month on a copy, once per option, so every choice shows
+  // what it would cost and (where you can see it) whether anyone would go without.
+  const forecast = useMemo(() => {
+    if (pause?.kind !== 'month' || !m) return null;
+    const run = (p: Pick, digId: DigId | null) => {
+      let s: Sim = { ...sim, picks: [...sim.picks.slice(0, current), { ...p, water: sim.built.rooms ? BARRELS[0].id : p.water }] };
+      if (digId && canStart(s).some((d) => d.id === digId)) s = startDig(s, digId);
+      for (let i = m.from; i < m.to; i++) s = playDay(s, days, months, i);
+      return totalsOf(s.played, days, m.from, m.to);
+    };
+    const base = { water: choice.water, dgPaid: choice.dgPaid };
+    const waterIds = [CAN.id, TAP.id, barrel];
+    return {
+      all: run(base, choice.dig),
+      water: Object.fromEntries(waterIds.map((id) => [id, run({ ...base, water: id }, choice.dig)])) as Record<string, Totals>,
+      dg: [run({ ...base, dgPaid: false }, choice.dig), run({ ...base, dgPaid: true }, choice.dig)] as const,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pause?.kind, current, choice, barrel, sim.played.length, sim.built, sim.digging, days, months]);
 
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -360,55 +383,49 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
   if (!started) return <Intro days={days} enabled={enabled} setEnabled={setEnabled} onStart={begin} />;
 
   const t = sim.played[tip?.i ?? -1];
-  const lastWhy = !pause && !over ? pots.map((id) => sim.played.at(-1)?.pots[id]?.why).filter((w): w is Why => !!w) : [];
+  const lastDay = !pause && !over ? sim.played.at(-1) : undefined;
+  const servedPct = totals.people ? (totals.green / totals.people) * 100 : 100;
+  const monthNo = Math.min(current + 1, months.length);
 
   return (
     <div className="gg">
-      <div className="gg-hud" aria-live="polite">
-        <span>
-          <b>{big(totals.green)}</b> served
-        </span>
-        <span className={totals.wilted ? 'is-bad' : ''}>
-          <b>{big(totals.wilted)}</b> wilted
-        </span>
-        <span>
-          <b>{money(totals.usd)}</b> spent
-        </span>
-        <span title="What 1,000 visits cost you so far. Lower is better.">
-          <b>{money(per1000(totals.usd, totals.people))}</b> per 1,000 visits
-        </span>
-        <span title="Evenings of your own time spent digging">
-          <b>{sim.evenings}</b> {sim.evenings === 1 ? 'evening' : 'evenings'} dug
-        </span>
-        {done > 0 && !over && <span className="gg-date">{dayName(days[done - 1].date)}</span>}
-      </div>
-
-      <div className="gg-status" hidden={over}>
-        {enabled.madtown && (
+      <div className="gg-board" aria-live="polite">
+        <div className="gg-when">
+          <span>{done > 0 ? dayName(days[Math.min(done, days.length) - 1].date) : m ? `${m.name} 1` : ''}</span>
           <span>
-            <i style={{ background: source ? SOURCE_COLOR[source] : 'transparent' }} /> madtown water: {source ? SOURCE_NAME[source] : 'not picked'}
-            {' · '}greenhouse: {sim.built.move ? 'Cloudflare, $5' : sim.built.settings ? 'Vercel, sprinklers off' : 'Vercel'}
+            Day {done} of {days.length}
+            {days[Math.max(0, done - 1)]?.madeUp ? `, a made-up month at ${days[done - 1].madeUp!.toLocaleString('en-US')}× the people` : ''}
           </span>
-        )}
-        {enabled.dg && (
-          <span>
-            <i style={{ background: pick?.dgPaid ? SOURCE_COLOR.paid : SOURCE_COLOR.rain }} /> Dungeon Garden: {pick ? (pick.dgPaid ? 'Workers Paid, $5' : 'free plan') : 'not picked'}
+          <span className="gg-progress" aria-hidden="true">
+            <i style={{ width: `${(done / days.length) * 100}%` }} />
           </span>
-        )}
-        {sim.digging && (
-          <span className="gg-digging">
-            Digging: {dig(sim.digging.id).name.toLowerCase()}, {sim.digging.left} {sim.digging.left === 1 ? 'evening' : 'evenings'} left
-          </span>
-        )}
+        </div>
+        <dl className="gg-score">
+          <div className={totals.wilted ? 'is-bad' : ''}>
+            <dt>Served</dt>
+            <dd>{totals.people ? (servedPct > 99.9 || servedPct < 0.1 ? Math.round(servedPct) : servedPct.toFixed(1)) : 100}%</dd>
+            <small>{totals.wilted ? `${big(totals.wilted)} went without` : `${big(totals.green)} people`}</small>
+          </div>
+          <div>
+            <dt>Spent</dt>
+            <dd>{money(totals.usd)}</dd>
+            <small>{money(per1000(totals.usd, totals.people))} per 1,000 visits</small>
+          </div>
+          <div>
+            <dt>Your evenings</dt>
+            <dd>{sim.evenings}</dd>
+            <small>{sim.digging ? `digging: ${sim.digging.left} to go` : 'spent digging'}</small>
+          </div>
+        </dl>
       </div>
 
       <div className="gg-bed">
         <canvas
           ref={canvasRef}
           className="gg-canvas"
-          style={{ height: `clamp(${150 * pots.length + 40}px, ${18 * pots.length + 10}vw, ${180 * pots.length + 40}px)` }}
+          style={{ height: `clamp(${130 * pots.length + 30}px, ${15 * pots.length + 8}vw, ${165 * pots.length + 30}px)` }}
           role="img"
-          aria-label={`A garden with ${pots.length} ${pots.length === 1 ? 'pot' : 'pots'} (${pots.map((p) => SITE[p].name).join(', ')}), one plant per day, ${done} of ${days.length} days grown. One leaf is ${LEAF} people.`}
+          aria-label={`A garden with ${pots.length} ${pots.length === 1 ? 'pot' : 'pots'} (${pots.map((p) => SITE[p].name).join(', ')}), one plant per day, ${done} of ${days.length} days grown. One leaf is ${LEAF} people on madtown, fewer on the smaller pots.`}
           onPointerMove={onMove}
           onPointerLeave={() => setTip(null)}
           onPointerDown={onMove}
@@ -438,166 +455,195 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
             {dayName(days[note.i].date)}: {note.text}
           </p>
         )}
-        {tank && (
-          <div className="gg-tank" title={tank.title} aria-label={`madtown water: ${tank.label}, ${tank.title}`}>
-            {tank.fill >= 0 && <span className={`gg-tank-fill${source === 'well' ? ' is-well' : ''}`} style={{ height: `${tank.fill * 100}%` }} />}
-            <span className="gg-tank-label">
-              {tank.label}
-              <small>{tank.title}</small>
-            </span>
-          </div>
-        )}
       </div>
 
-      {lastWhy.length > 0 && (
-        <p className="gg-warn" role="status">
-          Wilting: {lastWhy.map((w) => WHY[w]).join('; ')}.
+      <p className="gg-key">
+        <span className="gg-leaf" aria-hidden="true" /> a plant is one day, a leaf is people (how many is on each pot)
+        <span className="gg-leaf is-dry" aria-hidden="true" /> a brown leaf is people the site couldn&apos;t serve
+        <span className="gg-bud" aria-hidden="true" /> something happened
+      </p>
+
+      {!over && done > 0 && (
+        <ul className="gg-pots-now">
+          {pots.map((id) => (
+            <PotNow key={id} id={id} sim={sim} pick={pick} source={source} spent={totals.pots[id]} today={lastDay?.pots[id]} />
+          ))}
+        </ul>
+      )}
+
+      {!pause && !over && (
+        <p className="gg-controls">
+          <button type="button" className="gg-speed" aria-pressed={fast} onClick={() => setFast((f) => !f)}>
+            {fast ? '▶▶ Fast' : '▶ Normal speed'}
+          </button>
+          <span>
+            Playing {m?.name}
+            {days[done]?.madeUp ? `, at ${days[done].madeUp!.toLocaleString('en-US')}× the people` : ''}. Tap a plant to see its day.
+          </span>
         </p>
       )}
 
-      <p className="gg-key">
-        <span className="gg-leaf" aria-hidden="true" /> a leaf = {LEAF} people
-        <span className="gg-leaf is-dry" aria-hidden="true" /> wilted = people the site couldn&apos;t serve
-        <span className="gg-bud" aria-hidden="true" /> something happened
-        <span className="gg-soil" aria-hidden="true" /> soil = where the water came from (tap a plant)
-      </p>
-
-      {pause?.kind === 'month' && m && (
-        <section className="gg-pick" aria-labelledby="gg-pick-title">
-          {lastMonth && <Bill name={lastMonth.name} t={totalsOf(sim.played, days, lastMonth.from, lastMonth.to)} />}
-          <h2 id="gg-pick-title">
-            {current === 0
-              ? `It's ${m.name}. How will you keep it green?`
-              : days[m.from].madeUp
-                ? `Made up: ${m.name} at ${days[m.from].madeUp!.toLocaleString('en-US')} times today's traffic.`
-                : `${m.name}'s bills are due. Keep everything, or switch?`}
-          </h2>
-          <MonthAhead days={days} m={m} sim={sim} />
-
-          <DigPicker sim={sim} value={choice.dig} onChange={(d) => setChoice((c) => ({ ...c, dig: d }))} />
+      {pause?.kind === 'month' && m && forecast && (
+        <section className="gg-plan" aria-labelledby="gg-pick-title">
+          <header className="gg-plan-head">
+            <p className="gg-plan-kicker">
+              Month {monthNo} of {months.length}
+              {days[m.from].madeUp ? ` · made up: ${days[m.from].madeUp!.toLocaleString('en-US')}× today's traffic` : ''}
+            </p>
+            <h2 id="gg-pick-title">{current === 0 ? `Plan ${m.name}` : `${m.name}: keep your plan, or change it?`}</h2>
+            {lastMonth && <Bill name={lastMonth.name} t={totalsOf(sim.played, days, lastMonth.from, lastMonth.to)} />}
+            <MonthAhead days={days} m={m} sim={sim} />
+          </header>
 
           {enabled.madtown && (
-            <fieldset className="gg-choose">
-              <legend>madtown.today&apos;s water</legend>
+            <fieldset className="gg-site">
+              <legend>
+                <b>madtown.today</b> <span>where its water comes from</span>
+              </legend>
               {sim.built.rooms ? (
-                <p className="gg-step">
+                <p className="gg-fixed">
                   The well: no barrel to buy.{' '}
-                  {sim.built.move ? 'On the $5 plan it has no daily limit, and you pay a little per request.' : `The free plan refills it every day, up to about ${fmt(WELL_DAILY_VISITS)} visits.`}
+                  {sim.built.move ? 'On the $5 plan it has no daily limit; you pay a little per request.' : `The free plan refills it daily, up to about ${fmt(WELL_DAILY_VISITS)} visits.`}
                   {!sim.built.split && ` One room holds about ${big(ROOM_DAILY_LIMIT)} people a day.`}
                 </p>
               ) : (
-                <div className="gg-supplies">
-                  {[CAN, TAP].map((o) => (
-                    <label key={o.id} className={`gg-supply${choice.water === o.id ? ' is-on' : ''}`}>
-                      <input type="radio" name="gg-water" checked={choice.water === o.id} onChange={() => setChoice((c) => ({ ...c, water: o.id }))} />
-                      <span className="gg-supply-name">
-                        <i style={{ background: SOURCE_COLOR[sourceOf(o.id)] }} /> {o.name}
+                <>
+                  <div className="gg-options" role="radiogroup" aria-label="madtown's water">
+                    {[CAN.id, TAP.id, barrel].map((id) => {
+                      const w = water(id);
+                      const f = forecast.water[id]?.pots.madtown;
+                      const isBarrel = sourceOf(id) === 'barrel';
+                      const picked = isBarrel ? sourceOf(choice.water) === 'barrel' : choice.water === id;
+                      return (
+                        <label key={isBarrel ? 'barrel' : id} className={`gg-option${picked ? ' is-on' : ''}`}>
+                          <input
+                            type="radio"
+                            name="gg-water"
+                            checked={picked}
+                            onChange={() => setChoice((c) => ({ ...c, water: isBarrel ? barrel : id }))}
+                          />
+                          <Swatch kind={sourceOf(id)} />
+                          <span className="gg-option-name">{isBarrel ? 'Rain barrel' : w.name}</span>
+                          <span className="gg-option-sum">{isBarrel ? `$${w.flat.toLocaleString('en-US')} flat` : w.flat ? `$${w.flat}` : sourceOf(id) === 'can' ? 'free' : 'per drop'}</span>
+                          {f && <Outcome usd={f.waterUsd + f.greenhouseUsd} house={f.greenhouseUsd} wilted={f.wilted} people={f.people} known={!!sim.built.meter} />}
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p className="gg-explain-one">
+                    {sourceOf(choice.water) === 'barrel' && (
+                      <span className="gg-size">
+                        Barrel size{' '}
+                        <select
+                          value={barrel}
+                          aria-label="Barrel size"
+                          onChange={(e) => {
+                            setBarrel(e.target.value);
+                            setChoice((c) => ({ ...c, water: e.target.value }));
+                          }}
+                        >
+                          {BARRELS.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.size}, ${b.flat.toLocaleString('en-US')} a month
+                            </option>
+                          ))}
+                        </select>
                       </span>
-                      <span className="gg-supply-pitch">{o.pitch}</span>
-                      <span className="gg-supply-real">{o.real}</span>
-                    </label>
-                  ))}
-                  <label className={`gg-supply${sourceOf(choice.water) === 'barrel' ? ' is-on' : ''}`}>
-                    <input type="radio" name="gg-water" checked={sourceOf(choice.water) === 'barrel'} onChange={() => setChoice((c) => ({ ...c, water: barrel }))} />
-                    <span className="gg-supply-name">
-                      <i style={{ background: SOURCE_COLOR.barrel }} /> Rain barrel
-                    </span>
-                    <span className="gg-size">
-                      Size{' '}
-                      <select
-                        value={barrel}
-                        aria-label="Barrel size"
-                        onChange={(e) => {
-                          setBarrel(e.target.value);
-                          setChoice((c) => ({ ...c, water: e.target.value }));
-                        }}
-                      >
-                        {BARRELS.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.size}, ${b.flat.toLocaleString('en-US')} a month
-                          </option>
-                        ))}
-                      </select>
-                    </span>
-                    <span className="gg-supply-pitch">{water(barrel).pitch}</span>
-                    <span className="gg-supply-real">
-                      {water(barrel).real} It answers {fmt(water(barrel).perSecond)} calls a second, enough for about {big(dbDailyLimit(water(barrel).perSecond))} people a
-                      day.
-                    </span>
-                  </label>
-                </div>
+                    )}
+                    {water(choice.water).pitch}
+                  </p>
+                  <details className="gg-real">
+                    <summary>What this really is</summary>
+                    <p>
+                      {water(choice.water).real}
+                      {sourceOf(choice.water) === 'barrel' &&
+                        ` It answers ${fmt(water(choice.water).perSecond)} calls a second, enough for about ${big(dbDailyLimit(water(choice.water).perSecond))} people a day.`}{' '}
+                      The price shown also counts madtown&apos;s greenhouse,{' '}
+                      {sim.built.move ? 'Cloudflare at $5 a month.' : 'Vercel, where its pages run: a $20 minimum that grows with traffic.'}
+                    </p>
+                  </details>
+                </>
               )}
             </fieldset>
           )}
 
           {enabled.dg && (
-            <fieldset className="gg-choose">
-              <legend>Dungeon Garden&apos;s plan</legend>
-              <div className="gg-supplies">
-                <label className={`gg-supply${!choice.dgPaid ? ' is-on' : ''}`}>
-                  <input type="radio" name="gg-dg" checked={!choice.dgPaid} onChange={() => setChoice((c) => ({ ...c, dgPaid: false }))} />
-                  <span className="gg-supply-name">
-                    <i style={{ background: SOURCE_COLOR.rain }} /> Rain: the free plan
-                  </span>
-                  <span className="gg-supply-pitch">$0. Fits about {dgFreeCap(sim.built)} sessions a day, then the rest wilt until midnight UTC.</span>
-                  <span className="gg-supply-real">
-                    Cloudflare&apos;s free plan: 100,000 requests a day.{' '}
-                    {sim.built.ledger
-                      ? 'A session is about 412 of them.'
-                      : 'Older tables run out of rows read first: each wake re-reads the whole ledger, about 395,000 rows a session at 20 nights in, against 5 million a day.'}
-                  </span>
-                </label>
-                <label className={`gg-supply${choice.dgPaid ? ' is-on' : ''}`}>
-                  <input type="radio" name="gg-dg" checked={choice.dgPaid} onChange={() => setChoice((c) => ({ ...c, dgPaid: true }))} />
-                  <span className="gg-supply-name">
-                    <i style={{ background: SOURCE_COLOR.paid }} /> Workers Paid
-                  </span>
-                  <span className="gg-supply-pitch">$5 a month, then fractions of a cent a session. No daily cap.</span>
-                  <span className="gg-supply-real">10M requests and 1M room requests a month included, then $0.30 and $0.15 a million. Images past 10 GB at $0.015 a GB.</span>
-                </label>
+            <fieldset className="gg-site">
+              <legend>
+                <b>Dungeon Garden</b> <span>which Cloudflare plan</span>
+              </legend>
+              <div className="gg-options is-two" role="radiogroup" aria-label="Dungeon Garden's plan">
+                {[false, true].map((paid, k) => {
+                  const f = forecast.dg[k].pots.dg;
+                  return (
+                    <label key={String(paid)} className={`gg-option${choice.dgPaid === paid ? ' is-on' : ''}`}>
+                      <input type="radio" name="gg-dg" checked={choice.dgPaid === paid} onChange={() => setChoice((c) => ({ ...c, dgPaid: paid }))} />
+                      <Swatch kind={paid ? 'paid' : 'rain'} />
+                      <span className="gg-option-name">{paid ? 'Workers Paid' : 'Free plan'}</span>
+                      <span className="gg-option-sum">{paid ? '$5, no daily cap' : `$0, ${dgFreeCap(sim.built)} sessions a day`}</span>
+                      {f && <Outcome usd={f.waterUsd + f.greenhouseUsd} wilted={f.wilted} people={f.people} known unit="people" />}
+                    </label>
+                  );
+                })}
               </div>
+              <details className="gg-real">
+                <summary>What this really is</summary>
+                <p>
+                  Cloudflare&apos;s free plan allows 100,000 requests a day.{' '}
+                  {sim.built.ledger
+                    ? 'A session is about 412 of them.'
+                    : 'Older tables run out of rows read first: each wake re-reads the whole ledger, about 395,000 rows a session at 20 nights in, against 5 million a day.'}{' '}
+                  Workers Paid includes 10 million requests and 1 million room requests a month, then $0.30 and $0.15 a million.
+                </p>
+              </details>
             </fieldset>
           )}
 
-          {enabled.cg && !enabled.madtown && !enabled.dg && <p className="gg-step">calebs.garden is files from a cache. There&apos;s nothing to pick.</p>}
+          {enabled.cg && (
+            <p className="gg-fixed">
+              <b>calebs.garden</b> is files from a cache, so there&apos;s nothing to pay for.
+            </p>
+          )}
 
-          <button type="button" className="button is-primary gg-go" onClick={startMonth}>
-            Start {m.name}
-            {choice.dig ? `, and ${dig(choice.dig).name.toLowerCase()}` : ''}
-          </button>
-        </section>
-      )}
+          <DigPicker sim={sim} value={choice.dig} onChange={(d) => setChoice((c) => ({ ...c, dig: d }))} />
 
-      {pause?.kind === 'dug' && (
-        <section className="gg-pick" aria-labelledby="gg-dug-title">
-          <h2 id="gg-dug-title">{dig(pause.id).done}</h2>
-          <p className="gg-step">Start the next dig now? People keep coming while you work, and each dig takes your evenings.</p>
-          <div className="gg-supplies">
-            {canStart(sim).map((d) => (
-              <button key={d.id} type="button" className="gg-supply" onClick={() => afterDig(d.id)}>
-                <span className="gg-supply-name">
-                  {d.name} <small>{d.days === 1 ? 'an evening' : `${d.days} evenings`}</small>
-                </span>
-                <span className="gg-supply-pitch">{d.pitch}</span>
-                <span className="gg-supply-real">{d.real}</span>
-              </button>
-            ))}
-            <button type="button" className="gg-supply is-quiet" onClick={() => afterDig(null)}>
-              <span className="gg-supply-name">Not now</span>
-              <span className="gg-supply-pitch">Keep watering. You can start one when the next month begins.</span>
+          <div className="gg-go-row">
+            <button type="button" className="button is-primary gg-go" onClick={startMonth}>
+              Play {m.name} →
             </button>
+            <Outcome
+              usd={forecast.all.usd}
+              wilted={forecast.all.wilted}
+              people={forecast.all.people}
+              known={!!(sim.built.meter || !enabled.madtown || sim.built.rooms)}
+              lead="This month, about"
+            />
           </div>
         </section>
       )}
 
-      {!pause && !over && (
-        <p className="gg-controls">
-          {m?.name}
-          {days[done]?.madeUp ? ' (made up)' : ''}.
-          <button type="button" className="gg-link" onClick={() => setFast((f) => !f)}>
-            {fast ? 'Slow down' : 'Faster'}
+      {pause?.kind === 'dug' && (
+        <section className="gg-plan" aria-labelledby="gg-dug-title">
+          <header className="gg-plan-head">
+            <p className="gg-plan-kicker">Dig finished</p>
+            <h2 id="gg-dug-title">{dig(pause.id).done}</h2>
+            <p className="gg-step">Start the next one now? People keep coming while you work.</p>
+          </header>
+          <div className="gg-dig-list">
+            {canStart(sim).map((d) => (
+              <button key={d.id} type="button" className="gg-dig is-button" onClick={() => afterDig(d.id)}>
+                <span className="gg-dig-name">{d.name}</span>
+                <span className="gg-dig-meta">
+                  {SITE[d.site].short} · {d.days === 1 ? 'an evening' : `${d.days} evenings`}
+                </span>
+                <span className="gg-dig-pitch">{d.pitch}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" className="gg-link" onClick={() => afterDig(null)}>
+            Not now, keep watering
           </button>
-        </p>
+        </section>
       )}
 
       {over && (
@@ -622,6 +668,70 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
   );
 }
 
+/** A pot's state while the days play: how it's watered, what it has cost, and whether it's wilting. */
+function PotNow(props: { id: SiteId; sim: Sim; pick?: Pick; source: Source | null; spent?: Totals['pots'][SiteId]; today?: Played['pots'][SiteId] }) {
+  const { id, sim, pick, source, spent, today } = props;
+  const setup =
+    id === 'madtown'
+      ? `${source ? SOURCE_NAME[source] : 'not picked yet'}${source === 'barrel' && pick ? ` (${water(pick.water).size})` : ''} · ${sim.built.move ? 'Cloudflare' : 'Vercel'}`
+      : id === 'dg'
+        ? pick
+          ? pick.dgPaid
+            ? 'Workers Paid'
+            : 'free plan'
+          : 'not picked yet'
+        : 'a cache: free';
+  const meter = id === 'madtown' && source && source !== 'tap' && source !== 'well';
+  const holds = pick ? water(pick.water).holds : 1;
+  return (
+    <li className={`gg-potnow${today?.why ? ' is-bad' : ''}`}>
+      <span className="gg-potnow-name">
+        <Swatch kind={id === 'madtown' ? (source ?? 'barrel') : id === 'dg' ? (pick?.dgPaid ? 'paid' : 'rain') : 'rain'} />
+        <b>{SITE[id].name}</b>
+        {!SITE[id].real && <em>example</em>}
+      </span>
+      <span className="gg-potnow-setup">{setup}</span>
+      <span className="gg-potnow-spent">{money((spent?.waterUsd ?? 0) + (spent?.greenhouseUsd ?? 0))} so far</span>
+      {meter &&
+        (sim.built.meter ? (
+          <span className="gg-meter" title="Water left this month">
+            <i style={{ width: `${Math.max(0, Math.min(1, sim.waterLeft / holds)) * 100}%` }} />
+          </span>
+        ) : (
+          <span className="gg-meter is-unknown" title="No meter yet: you can't see how much water is left">
+            water left: ?
+          </span>
+        ))}
+      <span className="gg-potnow-state">{today?.why ? `Wilting: ${WHY[today.why]}` : today ? 'Everyone served' : ''}</span>
+    </li>
+  );
+}
+
+/** What a choice would do this month: its price, and whether anyone goes without. */
+function Outcome(props: { usd: number; house?: number; wilted: number; people: number; known: boolean; unit?: string; lead?: string }) {
+  const { usd, house, wilted, people, known, lead } = props;
+  return (
+    <span className={`gg-outcome${known && wilted ? ' is-bad' : ''}`}>
+      {lead ? `${lead} ` : ''}
+      <b>{money(usd)}</b>
+      {house ? <small>incl. {money(house)} greenhouse</small> : null}
+      {known ? (
+        wilted ? (
+          <em>{wilted >= people ? 'nobody served' : `${big(wilted)} go without`}</em>
+        ) : (
+          <em className="is-ok">everyone served</em>
+        )
+      ) : (
+        <em className="is-unknown">will it last? needs the meter</em>
+      )}
+    </span>
+  );
+}
+
+function Swatch({ kind }: { kind: Source | 'rain' | 'paid' }) {
+  return <i className="gg-swatch" style={{ background: SOURCE_COLOR[kind] }} aria-hidden="true" />;
+}
+
 function Intro(props: { days: GameDay[]; enabled: Enabled; setEnabled: (e: Enabled) => void; onStart: () => void }) {
   const { days, enabled, setEnabled } = props;
   const first = days[0];
@@ -629,62 +739,44 @@ function Intro(props: { days: GameDay[]; enabled: Enabled; setEnabled: (e: Enabl
   const count = on(enabled).length;
   return (
     <section className="gg gg-intro" aria-labelledby="gg-intro-title">
-      <h2 id="gg-intro-title">What you&apos;re looking at</h2>
-      <ol className="gg-explain">
+      <h2 id="gg-intro-title">How to play</h2>
+      <ol className="gg-steps">
         <li>
           <Icon kind="plant" />
           <p>
-            <b>Each pot is one of my sites, and each plant is one day.</b> A leaf is {LEAF} people who used it that day. Busy days grow tall plants.
+            <b>Each pot is one of my sites.</b> Every day grows a plant; every leaf is people who came.
           </p>
         </li>
         <li>
           <Icon kind="drop" />
           <p>
-            <b>Every visit drinks water:</b> what it costs to serve. Some water falls free, like rain. Some you pay for. Run out and leaves wilt: those are people
-            the site couldn&apos;t serve.
-          </p>
-        </li>
-        <li>
-          <Icon kind="house" />
-          <p>
-            <b>madtown also lives in a greenhouse:</b> Vercel, where its pages run. It has a $20 minimum and charges more the busier it gets.
+            <b>Every visit costs water.</b> Each month, pick how to pay: free but limited, pay per drop, or a flat barrel. Run out and leaves turn brown.
           </p>
         </li>
         <li>
           <Icon kind="spade" />
           <p>
-            <b>You can dig.</b> The digs are the real fixes I&apos;ve planned. Each takes evenings of work while people keep coming, so ask whether the saving is
-            worth your evenings.
+            <b>Dig to fix leaks.</b> The digs are real fixes I&apos;ve planned. They cut the bill but cost your evenings.
           </p>
         </li>
       </ol>
+      <p className="gg-goal">
+        <b>Win by</b> serving everyone, for less money than I spend. {days.length} real days ({shortDate(first.date)} to {shortDate(last.date)}) play in about two
+        minutes; then you can grow it to millions.
+      </p>
 
       <fieldset className="gg-pots">
-        <legend>Which pots are in your garden?</legend>
+        <legend>Your pots</legend>
         {(Object.keys(SITE) as SiteId[]).map((id) => (
-          <label key={id} className={`gg-pot${enabled[id] ? ' is-on' : ''}`}>
-            <input
-              type="checkbox"
-              checked={enabled[id]}
-              disabled={enabled[id] && count === 1}
-              onChange={() => setEnabled({ ...enabled, [id]: !enabled[id] })}
-            />
-            <span>
-              <b>{SITE[id].name}</b>
-              {SITE[id].real ? <em className="is-real">real counts</em> : <em>example traffic</em>}
-              <small>{SITE[id].what}</small>
-            </span>
+          <label key={id} className={`gg-pot${enabled[id] ? ' is-on' : ''}`} title={SITE[id].what}>
+            <input type="checkbox" checked={enabled[id]} disabled={enabled[id] && count === 1} onChange={() => setEnabled({ ...enabled, [id]: !enabled[id] })} />
+            <b>{SITE[id].name}</b>
+            {SITE[id].real ? <em className="is-real">real visitors</em> : <em>example traffic</em>}
           </label>
         ))}
       </fieldset>
-
-      <p className="gg-goal">
-        <b>The goal:</b> keep everyone served for as little money, and as few evenings, as you can. You&apos;ll play {days.length} days, {shortDate(first.date)}{' '}
-        to {shortDate(last.date)}, in about two minutes. Each month you pick how to pay and maybe start a dig; then the days play themselves. After that, you can
-        grow it to millions.
-      </p>
-      <button type="button" className="button is-primary" onClick={props.onStart}>
-        Start
+      <button type="button" className="button is-primary gg-start" onClick={props.onStart}>
+        Start the first month →
       </button>
     </section>
   );
@@ -724,65 +816,68 @@ function Icon({ kind }: { kind: 'plant' | 'drop' | 'house' | 'spade' }) {
 function MonthAhead({ days, m, sim }: { days: GameDay[]; m: Month; sim: Sim }) {
   const n = m.to - m.from;
   const slice = days.slice(m.from, m.to);
-  const lines: string[] = [];
+  const items: { id: SiteId; text: string; warn?: string }[] = [];
   if (sim.enabled.madtown) {
     const visits = slice.reduce((s, d) => s + d.madtown, 0);
-    let line = `madtown: about ${big(visits / n)} people a day, ${big(visits)} visits this month.`;
+    let warn: string | undefined;
     if (!sim.built.rooms && days[m.from].madeUp) {
       const fits = BARRELS.find((b) => b.holds >= visits);
-      line += fits ? ` The smallest barrel that holds it is the ${fits.size} one.` : ' No barrel holds that much.';
-      if (dbDailyLimit(BARRELS.at(-1)!.perSecond) < visits / n) line += ' And no database answers that many calls a second at the 4-second poll.';
+      warn = fits ? `the smallest barrel that holds it is ${fits.size}` : 'no barrel holds that much';
+      if (dbDailyLimit(BARRELS.at(-1)!.perSecond) < visits / n) warn += ', and no database is fast enough';
     }
-    lines.push(line);
+    items.push({ id: 'madtown', text: `${big(visits / n)} people a day`, warn });
   }
   if (sim.enabled.dg) {
     const sessions = slice.reduce((s, d) => s + d.dg, 0);
     const busiest = Math.max(0, ...slice.map((d) => d.dg));
-    let line = `Dungeon Garden: ${big(sessions)} sessions, ${big(busiest)} on the busiest day.`;
-    if (busiest > dgFreeCap(sim.built)) line += ` More than the free plan's ${dgFreeCap(sim.built)} a day.`;
-    lines.push(line);
+    items.push({
+      id: 'dg',
+      text: `${big(sessions)} game nights, up to ${big(busiest)} a day`,
+      warn: busiest > dgFreeCap(sim.built) ? `more than the free plan's ${dgFreeCap(sim.built)} a day` : undefined,
+    });
   }
-  if (sim.enabled.cg && days[m.from].madeUp) {
+  if (sim.enabled.cg) {
     const readers = slice.reduce((s, d) => s + d.cg, 0);
-    lines.push(`calebs.garden: ${big(readers / n)} readers a day, all from the cache.`);
+    items.push({ id: 'cg', text: `${big(readers / n)} readers a day` });
   }
-  if (!lines.length) return null;
   return (
-    <ul className="gg-ahead">
-      {lines.map((l) => (
-        <li key={l}>{l}</li>
+    <ul className="gg-ahead" aria-label="Coming this month">
+      {items.map((it) => (
+        <li key={it.id}>
+          <span>{SITE[it.id].short}</span> {it.text}
+          {it.warn && <em>: {it.warn}</em>}
+        </li>
       ))}
     </ul>
   );
 }
 
 function DigPicker({ sim, value, onChange }: { sim: Sim; value: DigId | null; onChange: (d: DigId | null) => void }) {
+  const builtNames = DIGS.filter((d) => sim.built[d.id]).map((d) => d.name.toLowerCase());
   if (sim.digging) {
     return (
-      <p className="gg-step">
-        Still digging: {dig(sim.digging.id).name.toLowerCase()}, {sim.digging.left} {sim.digging.left === 1 ? 'evening' : 'evenings'} left.
+      <p className="gg-fixed">
+        <b>Digging:</b> {dig(sim.digging.id).name.toLowerCase()}, {sim.digging.left} {sim.digging.left === 1 ? 'evening' : 'evenings'} to go.
       </p>
     );
   }
   const open = canStart(sim);
-  if (!open.length) return null;
-  const builtNames = DIGS.filter((d) => sim.built[d.id]).map((d) => d.name.toLowerCase());
+  if (!open.length) return builtNames.length ? <p className="gg-fixed">Every dig is done.</p> : null;
   return (
     <fieldset className="gg-digs">
       <legend>
-        Start a dig this month? <span>Optional. One at a time. Each takes your evenings.</span>
+        <b>Start a dig?</b> <span>optional, one at a time</span>
       </legend>
       {builtNames.length > 0 && <p className="gg-built">Done: {builtNames.join(', ')}.</p>}
       <div className="gg-dig-list">
         {open.map((d) => (
           <label key={d.id} className={`gg-dig${value === d.id ? ' is-on' : ''}`}>
             <input type="checkbox" checked={value === d.id} onChange={() => onChange(value === d.id ? null : d.id)} />
-            <span className="gg-dig-name">
-              {d.name} <small>{d.days === 1 ? 'an evening' : `${d.days} evenings`}</small>
+            <span className="gg-dig-name">{d.name}</span>
+            <span className="gg-dig-meta">
+              {SITE[d.site].short} · {d.days === 1 ? 'an evening' : `${d.days} evenings`}
             </span>
-            <span className="gg-dig-for">{SITE[d.site].name}</span>
             <span className="gg-dig-pitch">{d.pitch}</span>
-            <span className="gg-supply-real">{d.real}</span>
           </label>
         ))}
       </div>
@@ -797,8 +892,7 @@ function Bill({ name, t }: { name: string; t: Totals }) {
   });
   return (
     <p className="gg-month-done">
-      {name}: {big(t.green)} served{t.wilted ? `, ${big(t.wilted)} wilted` : ''}. {parts.join(', ')}. That&apos;s <b>{money(per1000(t.usd, t.people))}</b> per 1,000
-      visits.
+      <b>{name}:</b> {t.wilted ? `${big(t.wilted)} went without` : 'everyone served'}, {money(t.usd)} ({parts.join(', ')}).
     </p>
   );
 }
