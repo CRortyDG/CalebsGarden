@@ -4,12 +4,17 @@
 
 import {
   DIGS,
+  ROOM_DAILY_LIMIT,
   VERCEL_FEE,
   WELL_DAILY_VISITS,
   WELL_REQUESTS_PER_VISIT,
+  WORKER_CPU_MS,
   WORKER_REQUESTS_PER_VISIT,
   WORKERS,
+  barrelFor,
+  dbDailyLimit,
   dig,
+  tapTraffic,
   vercelDay,
   water,
   type Built,
@@ -22,8 +27,8 @@ export interface GameDay {
   visitors: number;
   /** A few words on what happened that day, if anything. */
   event?: string;
-  /** True for the made-up busy month at the end. */
-  madeUp?: boolean;
+  /** For made-up months: how many times today's traffic. */
+  madeUp?: number;
 }
 
 export interface Month {
@@ -34,7 +39,11 @@ export interface Month {
 }
 
 /** Where this day's water came from. */
-export type Source = WaterId | 'well';
+export type Source = 'can' | 'tap' | 'barrel' | 'well';
+export const sourceOf = (id: WaterId): Source => (id === 'can' || id === 'tap' ? id : 'barrel');
+
+/** Why leaves wilted on a day. */
+export type Why = 'dry' | 'slow' | 'freeWell' | 'room';
 
 export interface Played {
   green: number;
@@ -46,6 +55,7 @@ export interface Played {
   left: number;
   /** A dig that finished at the end of this day. */
   finished?: DigId;
+  why?: Why;
 }
 
 export interface Sim {
@@ -60,7 +70,9 @@ export interface Sim {
   onVercel: boolean;
   workersPaid: boolean;
   workerRequests: number;
+  workerCpu: number;
   wellRequests: number;
+  tapVisits: number;
 }
 
 export const newSim = (): Sim => ({
@@ -73,7 +85,9 @@ export const newSim = (): Sim => ({
   onVercel: false,
   workersPaid: false,
   workerRequests: 0,
+  workerCpu: 0,
   wellRequests: 0,
+  tapVisits: 0,
 });
 
 const monthName = (key: string) => new Date(`${key}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
@@ -108,7 +122,7 @@ export function playDay(s: Sim, days: GameDay[], months: Month[], i: number): Si
   const fresh = i === months[m].from;
   const v = days[i].visitors;
   const built = s.built;
-  let { waterLeft, vercelUsage, onVercel, workersPaid, workerRequests, wellRequests } = s;
+  let { waterLeft, vercelUsage, onVercel, workersPaid, workerRequests, workerCpu, wellRequests, tapVisits } = s;
   let waterUsd = 0;
   let greenhouseUsd = 0;
 
@@ -116,7 +130,9 @@ export function playDay(s: Sim, days: GameDay[], months: Month[], i: number): Si
   if (fresh) {
     vercelUsage = 0;
     workerRequests = 0;
+    workerCpu = 0;
     wellRequests = 0;
+    tapVisits = 0;
     onVercel = false;
     workersPaid = false;
     if (!built.rooms) {
@@ -126,27 +142,40 @@ export function playDay(s: Sim, days: GameDay[], months: Month[], i: number): Si
     }
   }
 
-  // water
-  let green: number;
+  // water, and whatever caps how many people get it today
+  let green = v;
+  let why: Why | undefined;
+  const cap = (n: number, reason: Why) => {
+    if (n < green) {
+      green = Math.max(0, n);
+      why = reason;
+    }
+  };
   let source: Source;
   if (built.rooms) {
     source = 'well';
+    if (!built.split) cap(ROOM_DAILY_LIMIT, 'room');
     if (built.move) {
-      green = v;
       const before = Math.max(0, wellRequests - WORKERS.doIncluded);
-      wellRequests += v * WELL_REQUESTS_PER_VISIT;
+      wellRequests += green * WELL_REQUESTS_PER_VISIT;
       waterUsd += ((Math.max(0, wellRequests - WORKERS.doIncluded) - before) / 1e6) * WORKERS.doPerMillion;
     } else {
       // the free plan's well fills again every day, up to 100,000 requests
-      green = Math.min(v, WELL_DAILY_VISITS);
+      cap(WELL_DAILY_VISITS, 'freeWell');
     }
     waterLeft = Infinity;
   } else {
     const w = water(s.picks[m]);
-    source = w.id;
-    green = Math.min(v, waterLeft);
+    source = sourceOf(w.id);
+    cap(waterLeft, 'dry');
+    cap(dbDailyLimit(w.perSecond), 'slow');
     waterLeft -= green;
-    waterUsd += v * w.perVisit;
+    waterUsd += green * w.perVisit;
+    if (w.id === 'tap') {
+      const before = tapTraffic(tapVisits);
+      tapVisits += green;
+      waterUsd += tapTraffic(tapVisits) - before;
+    }
   }
 
   // greenhouse
@@ -155,9 +184,11 @@ export function playDay(s: Sim, days: GameDay[], months: Month[], i: number): Si
       greenhouseUsd += WORKERS.fee;
       workersPaid = true;
     }
-    const before = Math.max(0, workerRequests - WORKERS.included);
+    const before = Math.max(0, workerRequests - WORKERS.included) * WORKERS.perMillion + Math.max(0, workerCpu - WORKERS.cpuIncluded) * WORKERS.cpuPerMillion;
     workerRequests += v * WORKER_REQUESTS_PER_VISIT;
-    greenhouseUsd += ((Math.max(0, workerRequests - WORKERS.included) - before) / 1e6) * WORKERS.perMillion;
+    workerCpu += v * WORKER_REQUESTS_PER_VISIT * WORKER_CPU_MS;
+    const after = Math.max(0, workerRequests - WORKERS.included) * WORKERS.perMillion + Math.max(0, workerCpu - WORKERS.cpuIncluded) * WORKERS.cpuPerMillion;
+    greenhouseUsd += (after - before) / 1e6;
   } else {
     if (!onVercel) {
       greenhouseUsd += VERCEL_FEE;
@@ -183,7 +214,7 @@ export function playDay(s: Sim, days: GameDay[], months: Month[], i: number): Si
 
   return {
     ...s,
-    played: [...s.played, { green, wilted: v - green, waterUsd, greenhouseUsd, source, left: waterLeft, finished }],
+    played: [...s.played, { green, wilted: v - green, waterUsd, greenhouseUsd, source, left: waterLeft, finished, why }],
     built: nextBuilt,
     digging,
     waterLeft,
@@ -191,7 +222,9 @@ export function playDay(s: Sim, days: GameDay[], months: Month[], i: number): Si
     onVercel,
     workersPaid,
     workerRequests,
+    workerCpu,
     wellRequests,
+    tapVisits,
   };
 }
 
@@ -218,13 +251,17 @@ export function totalsOf(played: Played[], days: GameDay[], from = 0, to = playe
   return t;
 }
 
-/** Play every day with fixed choices: a water pick for each month, and digs started in order on day one. */
-export function autoplay(days: GameDay[], months: Month[], pickFor: WaterId, digs: DigId[] = []): Sim {
+/** Play every day with fixed choices: the barrel that fits each month, and digs started in order on day one. */
+export function autoplay(days: GameDay[], months: Month[], digs: DigId[] = []): Sim {
   let s = newSim();
   const queue = [...digs];
   for (let i = 0; i < days.length; i++) {
-    const m = months.findIndex((mo) => i === mo.from);
-    if (m >= 0) s = { ...s, picks: [...s.picks, pickFor] };
+    const m = months.find((mo) => i === mo.from);
+    if (m) {
+      let visits = 0;
+      for (let k = m.from; k < m.to; k++) visits += days[k].visitors;
+      s = { ...s, picks: [...s.picks, barrelFor(visits).id] };
+    }
     if (!s.digging && queue.length && canStart(s).some((d) => d.id === queue[0])) s = startDig(s, queue.shift()!);
     s = playDay(s, days, months, i);
   }
@@ -234,36 +271,35 @@ export function autoplay(days: GameDay[], months: Month[], pickFor: WaterId, dig
 /** The most of a month's barrel any month drank, 0 to 1. */
 export function mostOfBarrel(s: Sim, days: GameDay[], months: Month[]): number {
   let most = 0;
-  for (const m of months) {
-    const holds = water('barrel').holds;
+  months.forEach((m, k) => {
+    if (days[m.from].madeUp) return;
+    const holds = water(s.picks[k]).holds;
     let used = 0;
     for (let i = m.from; i < m.to; i++) if (s.played[i]?.source === 'barrel') used += s.played[i].green;
     most = Math.max(most, used / holds);
-  }
+  });
   return most;
 }
 
-/** A made-up busy month after the real days: the last 4 weeks again, ten times over, with a quiet start and a big spike. */
-export function busyMonth(days: GameDay[]): GameDay[] {
+/** Made-up months after the real days: the last 4 weeks again, 10, 100, 1,000 and 10,000 times over, one month each. */
+export function growthMonths(days: GameDay[]): GameDay[] {
   const real = days.filter((d) => !d.madeUp);
-  const last = real.at(-1)!;
   const tail = real.slice(-28);
-  const start = new Date(`${last.date}T12:00:00Z`);
+  const last = new Date(`${real.at(-1)!.date}T12:00:00Z`);
   const out: GameDay[] = [];
-  const y = start.getUTCMonth() === 11 ? start.getUTCFullYear() + 1 : start.getUTCFullYear();
-  const mo = (start.getUTCMonth() + 1) % 12;
-  const len = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
-  for (let d = 1; d <= len; d++) {
-    const date = new Date(Date.UTC(y, mo, d)).toISOString().slice(0, 10);
-    const base = tail[(d - 1) % tail.length].visitors;
-    // the city finds it: three times busier for the first week, then ten times, with a spike day
-    const x = d <= 7 ? 3 : d === 12 ? 25 : 10;
-    out.push({
-      date,
-      visitors: Math.round(base * x),
-      madeUp: true,
-      event: d === 8 ? 'Made up: a local paper writes about it' : d === 12 ? 'Made up: it trends on Reddit for a day' : undefined,
-    });
-  }
+  [10, 100, 1000, 10_000].forEach((x, k) => {
+    const y = last.getUTCFullYear() + Math.floor((last.getUTCMonth() + 1 + k) / 12);
+    const mo = (last.getUTCMonth() + 1 + k) % 12;
+    const len = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+    for (let d = 1; d <= len; d++) {
+      const spike = d === 12 && k === 0;
+      out.push({
+        date: new Date(Date.UTC(y, mo, d)).toISOString().slice(0, 10),
+        visitors: Math.round(tail[(d - 1) % tail.length].visitors * x * (spike ? 2.5 : 1)),
+        madeUp: x,
+        event: d === 1 ? `Made up: ${x.toLocaleString('en-US')} times today’s traffic` : spike ? 'Made up: it trends on Reddit for a day' : undefined,
+      });
+    }
+  });
   return out;
 }
