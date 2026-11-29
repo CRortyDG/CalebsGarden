@@ -238,3 +238,204 @@
     max-width: calc(100% - 80px);
   }
 }
+
+/* v2: the intro, the status line, digs, the end table and next door */
+.gg-intro {
+  padding: 22px;
+  border: 1px solid var(--gg-line);
+  border-radius: 10px;
+  background: var(--gg-card);
+}
+.gg-intro h2 {
+  margin: 0 0 16px;
+  font-size: 1.35rem;
+}
+.gg-explain {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px 22px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.gg-explain li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.gg-explain p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.gg-explain b,
+.gg-goal b {
+  color: #e9f0df;
+}
+.gg-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 4px;
+  border: 1px solid var(--gg-line);
+  border-radius: 8px;
+  background: var(--gg-sky);
+}
+.gg-goal {
+  margin: 0 0 16px;
+}
+.gg-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 6px;
+  font: 400 0.76rem var(--mono);
+  color: #8fa283;
+}
+.gg-status i,
+.gg-supply-name i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+.gg-digging {
+  color: #8fd0e0;
+}
+.gg-tank-fill.is-well {
+  background: #8fd0e0;
+}
+.gg-soil {
+  display: inline-block;
+  width: 16px;
+  height: 4px;
+  margin-left: 10px;
+  background: linear-gradient(90deg, #c9b27a 0 25%, #d98a5b 25% 50%, #5f95a4 50% 75%, #8fd0e0 75%);
+}
+.gg-tip-dug {
+  color: #8fd0e0;
+}
+.gg-step {
+  margin: 14px 0 8px;
+  font: 400 0.8rem var(--mono);
+  color: #b8c9a8;
+}
+.gg-digs {
+  margin: 0 0 4px;
+  padding: 0;
+  border: 0;
+}
+.gg-digs legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+  color: #e9f0df;
+}
+.gg-digs legend span,
+.gg-built {
+  font: 400 0.76rem var(--mono);
+  color: #8fa283;
+}
+.gg-built {
+  margin: 0 0 8px;
+}
+.gg-dig-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+.gg-dig {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 12px 12px 38px;
+  border: 1px dashed var(--gg-line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.gg-dig.is-on {
+  border-style: solid;
+  border-color: #8fd0e0;
+  background: rgba(143, 208, 224, 0.06);
+}
+.gg-dig input {
+  position: absolute;
+  left: 12px;
+  top: 14px;
+  accent-color: #8fd0e0;
+}
+.gg-dig-name {
+  font-weight: 600;
+  color: #e9f0df;
+}
+.gg-dig-name small {
+  margin-left: 4px;
+  font: 400 0.72rem var(--mono);
+  color: #8fd0e0;
+}
+.gg-dig-pitch {
+  font-size: 0.88rem;
+}
+.gg-supply.is-quiet {
+  border-style: dashed;
+}
+.gg-month-done b {
+  color: #e9f0df;
+}
+.gg-table-wrap {
+  margin: 0 0 14px;
+  overflow-x: auto;
+}
+.gg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 0.8rem var(--mono);
+}
+.gg-table th,
+.gg-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--gg-line);
+  text-align: right;
+  white-space: nowrap;
+}
+.gg-table th[scope='row'] {
+  text-align: left;
+  white-space: normal;
+  font-weight: 400;
+  color: #dfe9d3;
+}
+.gg-table thead th {
+  color: #8fa283;
+  font-weight: 400;
+}
+.gg-table tbody tr:first-child th,
+.gg-table tbody tr:first-child td {
+  font-weight: 600;
+  color: #e9f0df;
+}
+.gg-end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+.gg-end-actions .gg-link {
+  margin: 0;
+}
+.gg-next {
+  margin-top: 22px;
+  padding: 14px 16px;
+  border-left: 3px solid #8fd0e0;
+  background: var(--gg-card);
+}
+.gg-next h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+.gg-next p {
+  margin: 0;
+  font-size: 0.9rem;
+}
