@@ -47,7 +47,7 @@ export default async function GardenPlayPage() {
       <h2>How the numbers work</h2>
       <p>
         The visitors are real: madtown.today&apos;s daily counts, the same ones behind <Link href="/madtown">day by day</Link>. A visitor is one browser on one
-        Madison day, and a leaf is {LEAF} of them. The made-up busy month at the end is the last four weeks again, ten times over, and says so.
+        Madison day, and a leaf is {LEAF} of them. After the real months you can grow it: four made-up months at 10, 100, 1,000 and 10,000 times the last four weeks, up to a few million people a day. They say they're made up; the prices and limits are real.
       </p>
       <p>
         The water is the database. Today one visitor-day costs madtown about {CALLS_PER_VISIT.toLocaleString('en-US')} database calls, mostly open tabs asking
@@ -58,8 +58,14 @@ export default async function GardenPlayPage() {
       <p>
         The digs are the steps in <Link href="/notes/what-madtown-today-actually-costs">the migration plan</Link>, with my own guesses at how long each takes.
         After the well, a visit is about 5 requests to a Durable Object instead of thousands of database calls; after the move, about {WORKER_REQUESTS_PER_VISIT}{' '}
-        requests to a Worker on Cloudflare&apos;s $5 plan. Those are estimates until the move happens. Prices were checked on 29 November 2026. A real site
-        wouldn&apos;t wilt all at once, it would start failing for some people, but that&apos;s what the brown leaves stand for.
+        requests to a Worker on Cloudflare&apos;s $5 plan. Those are estimates until the move happens. A real site wouldn&apos;t wilt all at
+        once, it would start failing for some people, but that&apos;s what the brown leaves stand for.
+      </p>
+      <p>
+        At the big sizes, three limits do the work. Upstash&apos;s fixed plans answer 10,000 to 16,000 calls a second, which at today&apos;s 4-second poll, with a
+        morning rush three times the average, is about 44,000 to 70,000 people a day. One Durable Object handles about 1,000 requests a second, so one room tops
+        out around 1.4 million people a day, at my guess of 20 room events a person. Workers charge for requests and CPU time but not bandwidth. Vercel&apos;s
+        bandwidth past what the plan includes isn&apos;t counted, so its big-month bills are, if anything, low. Prices and limits were checked on 29 November 2026.
       </p>
     </main>
   );

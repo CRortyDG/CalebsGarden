@@ -411,8 +411,8 @@
   color: #8fa283;
   font-weight: 400;
 }
-.gg-table tbody tr:first-child th,
-.gg-table tbody tr:first-child td {
+.gg-table.is-compare tbody tr:first-child th,
+.gg-table.is-compare tbody tr:first-child td {
   font-weight: 600;
   color: #e9f0df;
 }
@@ -438,4 +438,53 @@
 .gg-next p {
   margin: 0;
   font-size: 0.9rem;
+}
+
+/* v3: growing to millions */
+.gg-warn {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--gg-dry);
+  background: rgba(168, 140, 76, 0.1);
+  font: 400 0.78rem/1.4 var(--mono);
+  color: #e3cf9f;
+}
+.gg-ahead {
+  margin: -4px 0 14px;
+  font-size: 0.92rem;
+  color: #dfe9d3;
+}
+.gg-ahead b,
+.gg-sub {
+  color: #e9f0df;
+}
+.gg-span {
+  margin: -6px 0 10px !important;
+  font: 400 0.78rem var(--mono);
+  color: #8fa283;
+}
+.gg-sub {
+  margin: 18px 0 8px;
+  font-size: 1rem;
+}
+.gg-supply.is-barrel {
+  cursor: default;
+}
+.gg-size {
+  font: 400 0.78rem var(--mono);
+  color: #b8c9a8;
+}
+.gg-size select {
+  max-width: 100%;
+  margin-top: 2px;
+  padding: 4px 6px;
+  border: 1px solid var(--gg-line);
+  border-radius: 6px;
+  background: var(--gg-card);
+  color: #e9f0df;
+  font: inherit;
+}
+.gg-use {
+  align-self: flex-start;
+  margin-top: 4px;
 }

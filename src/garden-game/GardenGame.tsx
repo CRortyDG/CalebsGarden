@@ -10,21 +10,25 @@
 import './garden-game.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { seededRandom, seedFrom } from '@/overgrowth/vines';
-import { DIGS, WATERS, WELL_DAILY_VISITS, dig, per1000, water, type DigId, type WaterId } from './economy';
+import { BARRELS, CAN, DIGS, ROOM_DAILY_LIMIT, TAP, WELL_DAILY_VISITS, barrelFor, dbDailyLimit, dig, per1000, water, type DigId, type WaterId } from './economy';
 import {
   autoplay,
-  busyMonth,
+  growthMonths,
   canStart,
   monthsOf,
   mostOfBarrel,
   newSim,
   playDay,
   startDig,
+  sourceOf,
   totalsOf,
   type GameDay,
+  type Month,
+  type Played,
   type Sim,
   type Source,
   type Totals,
+  type Why,
 } from './sim';
 
 export type { GameDay } from './sim';
@@ -35,9 +39,16 @@ const DAY_MS = 190;
 
 const SOURCE_COLOR: Record<Source, string> = { can: '#c9b27a', tap: '#d98a5b', barrel: '#5f95a4', well: '#8fd0e0' };
 const SOURCE_NAME: Record<Source, string> = { can: 'watering can', tap: 'garden tap', barrel: 'rain barrel', well: 'the well' };
+const WHY: Record<Why, string> = {
+  dry: 'the water ran out for the month',
+  slow: 'the database can’t answer that many calls a second',
+  freeWell: 'the free plan’s well only gives 100,000 requests a day',
+  room: 'one room can’t hold that many people',
+};
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
-const money = (n: number) => (n < 100 ? `$${n.toFixed(2)}` : `$${fmt(n)}`);
+const money = (n: number) => (n > 0 && n < 0.1 ? `$${n.toFixed(3)}` : n < 100 ? `$${n.toFixed(2)}` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)} million` : `$${fmt(n)}`);
+const big = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)} million` : fmt(n));
 const dayName = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 const shortDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
@@ -50,6 +61,7 @@ export function GardenGame({ days: realDays }: { days: GameDay[]; real?: string 
   const [sim, setSim] = useState<Sim>(newSim);
   const [ack, setAck] = useState(-1); // last finished-dig day the player has seen
   const [nextDig, setNextDig] = useState<DigId | null>(null);
+  const [barrel, setBarrel] = useState(BARRELS[0].id);
   const [fast, setFast] = useState(false);
   const [tip, setTip] = useState<{ i: number; x: number } | null>(null);
   const [note, setNote] = useState<{ i: number; text: string } | null>(null);
@@ -68,7 +80,8 @@ export function GardenGame({ days: realDays }: { days: GameDay[]; real?: string 
       : sim.picks.length <= current
         ? { kind: 'month' }
         : null;
-  const playedBusy = days.some((d) => d.madeUp);
+  const grown = days.some((d) => d.madeUp);
+  const realDaysCount = days.filter((d) => !d.madeUp).length;
 
   // play the next day when nothing is waiting on the player
   useEffect(() => {
@@ -133,7 +146,8 @@ export function GardenGame({ days: realDays }: { days: GameDay[]; real?: string 
           ctx.setLineDash([]);
         }
         ctx.fillStyle = days[m.from].madeUp ? '#f0b35c' : '#8fa283';
-        ctx.fillText((days[m.from].madeUp ? `${m.name} (made up)` : m.name).toUpperCase(), Math.max(4, x + 4), ground + 10);
+        const x10 = days[m.from].madeUp;
+        ctx.fillText((x10 ? `${m.name.slice(0, 3)} x${x10.toLocaleString('en-US')}` : m.name).toUpperCase(), Math.max(4, x + 4), ground + 10);
       }
 
       for (let i = 0; i < played.length; i++) {
@@ -151,7 +165,7 @@ export function GardenGame({ days: realDays }: { days: GameDay[]; real?: string 
 
         const top = ground - Math.max(8, height(d.visitors) * room) * grow;
         const lean = (R() - 0.5) * 6;
-        const dryAll = r.green === 0;
+        const dryAll = r.green < r.wilted;
         ctx.strokeStyle = dryAll ? '#6b5434' : '#3f6a30';
         ctx.lineWidth = Math.max(1.2, Math.min(2.6, step * 0.22));
         ctx.lineCap = 'round';
@@ -212,8 +226,8 @@ export function GardenGame({ days: realDays }: { days: GameDay[]; real?: string 
   const lastMonth = current > 0 && pause?.kind === 'month' ? months[current - 1] : null;
 
   // what I actually do (the barrel, no digs), and the whole plan started on day one, over the same days
-  const mine = useMemo(() => autoplay(days, months, 'barrel'), [days, months]);
-  const plan = useMemo(() => autoplay(days, months, 'barrel', ['settings', 'rooms', 'move']), [days, months]);
+  const mine = useMemo(() => autoplay(days, months), [days, months]);
+  const plan = useMemo(() => autoplay(days, months, ['settings', 'rooms', 'move', 'split']), [days, months]);
 
   const begin = () => {
     setStarted(true);
@@ -238,24 +252,25 @@ export function GardenGame({ days: realDays }: { days: GameDay[]; real?: string 
     setSim(newSim());
     setAck(-1);
     setNextDig(null);
+    setBarrel(BARRELS[0].id);
     setNote(null);
   };
-  const playBusy = () => {
+  const grow = () => {
     setNote(null);
-    setDays((d) => [...d, ...busyMonth(d)]);
+    setDays((d) => [...d, ...growthMonths(d)]);
   };
 
   const m = current < months.length ? months[current] : null;
   const pick = m ? sim.picks[current] : undefined;
-  const source: Source | null = sim.built.rooms ? 'well' : pick ?? null;
+  const source: Source | null = sim.built.rooms ? 'well' : pick ? sourceOf(pick) : null;
   const tank =
     source && !pause && !over
       ? source === 'well'
-        ? { label: sim.built.move ? 'no limit' : `${fmt(WELL_DAILY_VISITS)} a day`, fill: 1, title: 'the well' }
+        ? { label: sim.built.move ? 'no limit' : `${big(WELL_DAILY_VISITS)}/day`, fill: 1, title: 'the well' }
         : source === 'tap'
           ? { label: 'on tap', fill: 1, title: 'the tap never runs dry' }
           : sim.built.meter
-            ? { label: fmt(sim.waterLeft), fill: sim.waterLeft / water(source).holds, title: 'visits of water left' }
+            ? { label: big(sim.waterLeft), fill: sim.waterLeft / water(pick!).holds, title: 'visits of water left' }
             : { label: '?', fill: -1, title: 'no meter: you can’t see it' }
       : null;
 
@@ -289,7 +304,7 @@ export function GardenGame({ days: realDays }: { days: GameDay[]; real?: string 
         {done > 0 && !over && <span className="gg-date">{dayName(days[done - 1].date)}</span>}
       </div>
 
-      <div className="gg-status">
+      <div className="gg-status" hidden={over}>
         <span>
           <i style={{ background: source ? SOURCE_COLOR[source] : 'transparent' }} /> Water: {source ? SOURCE_NAME[source] : 'not picked'}
         </span>
@@ -314,8 +329,8 @@ export function GardenGame({ days: realDays }: { days: GameDay[]; real?: string 
         {tip && t && (
           <div className="gg-tip" style={{ left: tip.x }}>
             <b>{dayName(days[tip.i].date)}</b>
-            <span>{fmt(days[tip.i].visitors)} people{days[tip.i].madeUp ? ' (made up)' : ''}</span>
-            {t.wilted > 0 ? <span className="is-bad">{fmt(t.wilted)} got no water</span> : <span>all watered</span>}
+            <span>{big(days[tip.i].visitors)} people{days[tip.i].madeUp ? ' (made up)' : ''}</span>
+            {t.wilted > 0 ? <span className="is-bad">{big(t.wilted)} got no water: {WHY[t.why ?? 'dry']}</span> : <span>all watered</span>}
             <span>
               from the {SOURCE_NAME[t.source]}, {money(t.waterUsd + t.greenhouseUsd)} that day
             </span>
@@ -339,6 +354,12 @@ export function GardenGame({ days: realDays }: { days: GameDay[]; real?: string 
         )}
       </div>
 
+      {!pause && !over && sim.played.at(-1)?.why && (
+        <p className="gg-warn" role="status">
+          Wilting: {WHY[sim.played.at(-1)!.why!]}.
+        </p>
+      )}
+
       <p className="gg-key">
         <span className="gg-leaf" aria-hidden="true" /> a leaf = {LEAF} people who visited
         <span className="gg-leaf is-dry" aria-hidden="true" /> wilted = people the site couldn&apos;t serve
@@ -353,18 +374,20 @@ export function GardenGame({ days: realDays }: { days: GameDay[]; real?: string 
             {current === 0
               ? `It's ${m.name}. How will you water madtown.today?`
               : days[m.from].madeUp
-                ? `A made-up ${m.name}: what if the city finds it? Same choices.`
+                ? `Made up: ${m.name} at ${days[m.from].madeUp!.toLocaleString('en-US')} times today's traffic.`
                 : `${m.name}'s bill is due. Keep it, or switch?`}
           </h2>
+          <MonthAhead days={days} m={m} />
 
           <DigPicker sim={sim} value={nextDig} onChange={setNextDig} />
 
           {sim.built.rooms ? (
             <div className="gg-supplies">
-              <button type="button" className="gg-supply" onClick={() => startMonth('barrel')}>
+              <button type="button" className="gg-supply" onClick={() => startMonth(BARRELS[0].id)}>
                 <span className="gg-supply-name">Draw from the well</span>
                 <span className="gg-supply-pitch">
-                  No barrel to buy. {sim.built.move ? 'On the $5 plan it has no daily limit.' : `The free plan refills it every day, up to about ${fmt(WELL_DAILY_VISITS)} visits.`}
+                  No barrel to buy. {sim.built.move ? 'On the $5 plan it has no daily limit, and you pay a little per request.' : `The free plan refills it every day, up to about ${fmt(WELL_DAILY_VISITS)} visits.`}
+                  {!sim.built.split && ` One room holds about ${big(ROOM_DAILY_LIMIT)} people a day.`}
                 </span>
                 <span className="gg-supply-real">Start {m.name}</span>
               </button>
@@ -373,15 +396,37 @@ export function GardenGame({ days: realDays }: { days: GameDay[]; real?: string 
             <>
               <p className="gg-step">{nextDig ? 'Then pick the water, and the month starts:' : 'Pick the water, and the month starts:'}</p>
               <div className="gg-supplies">
-                {WATERS.map((o) => (
+                {[CAN, TAP].map((o) => (
                   <button key={o.id} type="button" className="gg-supply" onClick={() => startMonth(o.id)}>
                     <span className="gg-supply-name">
-                      <i style={{ background: SOURCE_COLOR[o.id] }} /> {o.name}
+                      <i style={{ background: SOURCE_COLOR[sourceOf(o.id)] }} /> {o.name}
                     </span>
                     <span className="gg-supply-pitch">{o.pitch}</span>
                     <span className="gg-supply-real">{o.real}</span>
                   </button>
                 ))}
+                <div className="gg-supply is-barrel">
+                  <span className="gg-supply-name">
+                    <i style={{ background: SOURCE_COLOR.barrel }} /> Rain barrel
+                  </span>
+                  <label className="gg-size">
+                    Size{' '}
+                    <select value={barrel} onChange={(e) => setBarrel(e.target.value)}>
+                      {BARRELS.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.size}, ${b.flat.toLocaleString('en-US')} a month
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <span className="gg-supply-pitch">{water(barrel).pitch}</span>
+                  <span className="gg-supply-real">
+                    {water(barrel).real} It answers {fmt(water(barrel).perSecond)} calls a second, enough for about {big(dbDailyLimit(water(barrel).perSecond))} people a day.
+                  </span>
+                  <button type="button" className="button is-primary gg-use" onClick={() => startMonth(barrel)}>
+                    Use this barrel
+                  </button>
+                </div>
               </div>
             </>
           )}
@@ -424,9 +469,11 @@ export function GardenGame({ days: realDays }: { days: GameDay[]; real?: string 
           plan={totalsOf(plan.played, days)}
           mineBarrel={mostOfBarrel(mine, days, months)}
           days={days}
-          built={sim.built}
-          playedBusy={playedBusy}
-          onBusy={playBusy}
+          months={months}
+          played={sim.played}
+          realDays={realDaysCount}
+          grown={grown}
+          onGrow={grow}
           onRestart={restart}
         />
       )}
@@ -473,7 +520,7 @@ function Intro({ days, onStart }: { days: GameDay[]; onStart: () => void }) {
       </ol>
       <p className="gg-goal">
         <b>The goal:</b> serve everyone for as little money as you can. You&apos;ll play {days.length} real days, {shortDate(first.date)} to{' '}
-        {shortDate(last.date)}, in about two minutes. Each month you pick the water and maybe start a dig; then the days play themselves.
+        {shortDate(last.date)}, in about two minutes. Each month you pick the water and maybe start a dig; then the days play themselves. After that, you can grow it to millions.
       </p>
       <button type="button" className="button is-primary" onClick={onStart}>
         Start
@@ -555,37 +602,60 @@ function Bill({ name, t }: { name: string; t: Totals }) {
   );
 }
 
+function MonthAhead({ days, m }: { days: GameDay[]; m: Month }) {
+  let visits = 0;
+  for (let i = m.from; i < m.to; i++) visits += days[i].visitors;
+  const perDay = visits / (m.to - m.from);
+  if (!days[m.from].madeUp) return null;
+  const fits = barrelFor(visits);
+  const fitsAll = BARRELS.some((b) => b.holds >= visits);
+  const fast = dbDailyLimit(fits.perSecond) >= perDay * 1.0;
+  return (
+    <p className="gg-ahead">
+      Coming: about <b>{big(perDay)} people a day</b>, {big(visits)} visits this month.{' '}
+      {fitsAll ? `The smallest barrel that holds it is the ${fits.size} one, $${fits.flat.toLocaleString('en-US')}.` : 'No barrel holds that much.'}{' '}
+      {!fast && 'And no database answers that many calls a second, at the 4-second poll.'}
+    </p>
+  );
+}
+
 function End(props: {
   you: Totals;
   mine: Totals;
   plan: Totals;
   mineBarrel: number;
   days: GameDay[];
-  built: Sim['built'];
-  playedBusy: boolean;
-  onBusy: () => void;
+  months: Month[];
+  played: Played[];
+  realDays: number;
+  grown: boolean;
+  onGrow: () => void;
   onRestart: () => void;
 }) {
-  const { you, mine, plan, mineBarrel, playedBusy } = props;
+  const { you, mine, plan, mineBarrel, months, days, grown } = props;
+  const n = months.length;
+  const span = grown ? `${n} months, ${months.filter((m) => days[m.from].madeUp).length} of them made up` : `${n} real months, ${props.realDays} days`;
   const rows: [string, Totals][] = [
     ['You', you],
-    ['What I do now: the barrel, no digs', mine],
+    ['What I do now: the barrel that fits, no digs', mine],
     ['The plan, started on day one', plan],
   ];
   const beatMe = you.wilted <= mine.wilted && you.usd < mine.usd;
   return (
     <section className="gg-end" aria-labelledby="gg-end-title">
       <h2 id="gg-end-title">
-        {you.wilted === 0 ? 'Everyone got watered.' : `${fmt(you.wilted)} people got no water.`} {money(per1000(you.usd, you.visits))} per 1,000 visits.
+        {you.wilted === 0 ? 'Everyone got watered.' : `${big(you.wilted)} people got no water.`} {money(per1000(you.usd, you.visits))} per 1,000 visits.
       </h2>
+      <p className="gg-span">Totals over {span}.</p>
       <div className="gg-table-wrap">
-        <table className="gg-table">
+        <table className="gg-table is-compare">
           <thead>
             <tr>
               <th scope="col" />
               <th scope="col">Served</th>
               <th scope="col">Wilted</th>
               <th scope="col">Spent</th>
+              <th scope="col">A month</th>
               <th scope="col">Per 1,000</th>
             </tr>
           </thead>
@@ -593,30 +663,70 @@ function End(props: {
             {rows.map(([label, t]) => (
               <tr key={label}>
                 <th scope="row">{label}</th>
-                <td>{fmt(t.green)}</td>
-                <td className={t.wilted ? 'is-bad' : ''}>{fmt(t.wilted)}</td>
+                <td>{big(t.green)}</td>
+                <td className={t.wilted ? 'is-bad' : ''}>{big(t.wilted)}</td>
                 <td>{money(t.usd)}</td>
+                <td>{money(t.usd / n)}</td>
                 <td>{money(per1000(t.usd, t.visits))}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {!playedBusy ? (
+
+      {grown && (
+        <>
+          <h3 className="gg-sub">Your bill, month by month</h3>
+          <div className="gg-table-wrap">
+            <table className="gg-table">
+              <thead>
+                <tr>
+                  <th scope="col">Month</th>
+                  <th scope="col">People a day</th>
+                  <th scope="col">Served</th>
+                  <th scope="col">Water</th>
+                  <th scope="col">Greenhouse</th>
+                  <th scope="col">Per 1,000</th>
+                </tr>
+              </thead>
+              <tbody>
+                {months.map((m) => {
+                  const t = totalsOf(props.played, days, m.from, m.to);
+                  const x = days[m.from].madeUp;
+                  return (
+                    <tr key={m.key}>
+                      <th scope="row">
+                        {m.name}
+                        {x ? ` ×${x.toLocaleString('en-US')}` : ''}
+                      </th>
+                      <td>{big(t.visits / (m.to - m.from))}</td>
+                      <td className={t.wilted ? 'is-bad' : ''}>{Math.floor((t.green / Math.max(1, t.visits)) * 100)}%</td>
+                      <td>{money(t.waterUsd)}</td>
+                      <td>{money(t.greenhouseUsd)}</td>
+                      <td>{money(per1000(t.usd, t.visits))}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {!grown ? (
         <>
           <p>
-            {beatMe ? 'You ran it cheaper than I do. ' : ''}I haven&apos;t dug yet. I pay for the barrel every month, and no month drank more than{' '}
+            {beatMe ? 'You ran it cheaper than I do. ' : ''}I haven&apos;t dug yet. I pay for the smallest barrel every month, and no month drank more than{' '}
             {Math.max(1, Math.round(mineBarrel * 100))}% of it, so most of that $15 buys water nobody drinks. The bigger bill is the greenhouse: Vercel grows with
-            every open tab, because each one asks the database whether anything changed every 4 seconds.
+            every open tab, because each one asks the database whether anything changed every 4 seconds. Together that&apos;s about $45 a month.
           </p>
           <p>
-            That&apos;s why the plan is to dig. Turning off the sprinklers is an evening. The well is Dungeon Garden&apos;s trick, rooms that sleep, so only people doing
-            something cost anything. Then the move to Cloudflare brings the whole site to about $5 a month. <a href="/notes/what-madtown-today-actually-costs">Read the plan</a>.
+            At this size, it&apos;s pocket money either way. The digs matter when it grows. What happens at ten times the people, then a hundred, a thousand, ten
+            thousand? Those months are made up, and say so. The prices aren&apos;t.
           </p>
-          <p>The real months are a small garden, though. The digs matter most when it gets busy.</p>
           <div className="gg-end-actions">
-            <button type="button" className="button is-primary" onClick={props.onBusy}>
-              Keep going: a made-up busy month
+            <button type="button" className="button is-primary" onClick={props.onGrow}>
+              Keep going: grow it to millions
             </button>
             <button type="button" className="gg-link" onClick={props.onRestart}>
               Play again
@@ -626,11 +736,14 @@ function End(props: {
       ) : (
         <>
           <p>
-            The last month was made up: the same weeks, ten times busier, with a day on Reddit. The barrel runs dry halfway through, the tap costs a fortune, and
-            Vercel&apos;s bill climbs with every visitor. On the well and the $5 greenhouse, ten times the people cost about the same as before.
+            Things break in order as it grows. First the barrel runs dry, so you buy a bigger one. Then no barrel is fast enough: every open tab asks the
+            database 15 times a minute, and even the biggest plan answers only 16,000 calls a second. Then the greenhouse bill turns into real money, because
+            Vercel charges for every one of those calls too.
           </p>
           <p>
-            That&apos;s the point of the garden: not the biggest plant, but the most people served for the least water. <a href="/notes/what-madtown-today-actually-costs">Read the plan</a>.
+            The fixes are the same ones at every size: stop paying for tabs that are only waiting (the well), pay per request on a cheap plan (the move), and
+            when one room can&apos;t hold everyone, give each neighbourhood its own. That&apos;s how ten thousand times the people can cost less per visit than today.{' '}
+            <a href="/notes/what-madtown-today-actually-costs">Read the plan</a>.
           </p>
           <div className="gg-end-actions">
             <button type="button" className="button is-primary" onClick={props.onRestart}>
