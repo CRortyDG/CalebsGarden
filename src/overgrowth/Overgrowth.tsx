@@ -11,8 +11,6 @@ import { formatDate, postUrl, type Post } from '../../app/notes/_parts/posts';
 import { Flower } from './Flower';
 import { growStem } from './stem';
 import { growVines } from './vines';
-import { rain } from './rain';
-import { GARDEN_IDEAS, WaterLedger, WaterScene, type GardenIdea, type WaterNumbers } from './WaterKey';
 
 /**
  * Overgrowth: an ordinary scrolling page. The name and a labelled bud per
@@ -27,44 +25,15 @@ export function Overgrowth({ projects, usage, notes = [] }: { projects: Project[
   const indexRef = useRef<HTMLDialogElement>(null);
   const regrowRef = useRef<() => void>(() => {});
   const [indexOpen, setIndexOpen] = useState(false);
-  const waterRef = useRef<HTMLDivElement>(null);
-  // prototype: ?garden=gauge|rain|soil makes the vines carry the real numbers;
-  // ?people= and ?usd= try other numbers (to see the garden at 50 or 1,900 a day)
-  const [garden, setGarden] = useState<{ idea: GardenIdea; n: WaterNumbers } | null>(null);
-
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    const idea = q.get('garden') as GardenIdea | null;
-    const real = usage?.projects[0];
-    if (!idea || !GARDEN_IDEAS.includes(idea) || !usage) return;
-    const people = Number(q.get('people')) || usage.perDay;
-    if (people === null) return;
-    setGarden({ idea, n: { people, usd: Number(q.get('usd')) || usage.monthlyUsd, capacity: real?.capacityPerDay } });
-  }, [usage]);
 
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
-    // with no ?garden= this is the hero as it is today; the real numbers wait for the idea to be read
-    if (new URLSearchParams(window.location.search).get('garden') && !garden) return;
-    const hero = root.querySelector<HTMLElement>('.og-hero')!;
     const stem = growStem(root);
-    const n = garden?.n;
-    const setGrow = (f: number) => waterRef.current?.style.setProperty('--grow', String(f));
-    const vines = growVines(
-      hero,
-      'hero',
-      undefined,
-      n ? { people: n.people, thirst: n.capacity ? n.people / n.capacity : 0, onGrow: setGrow } : {},
-    );
-    let shower = garden?.idea === 'rain' ? rain(hero, n!.usd) : null;
+    const vines = growVines(root.querySelector<HTMLElement>('.og-hero')!);
     regrowRef.current = () => {
       stem.regrow();
       vines.regrow();
-      if (garden?.idea === 'rain') {
-        shower?.stop();
-        shower = rain(hero, n!.usd);
-      }
     };
     // a shared link such as calebs.garden/#dungeon-garden lands on that section
     // (#candlefair, from before the rename, still lands on Dungeon Garden)
@@ -74,9 +43,8 @@ export function Overgrowth({ projects, usage, notes = [] }: { projects: Project[
     return () => {
       stem.stop();
       vines.stop();
-      shower?.stop();
     };
-  }, [garden]);
+  }, []);
 
   useEffect(() => {
     const dialog = indexRef.current;
@@ -92,7 +60,6 @@ export function Overgrowth({ projects, usage, notes = [] }: { projects: Project[
 
         <header className="og-hero">
           <canvas aria-hidden="true" />
-          {garden && <WaterScene ref={waterRef} idea={garden.idea} n={garden.n} />}
           <a className="og-mark" href="/" aria-label={`${site.name}, home`}>
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path
@@ -108,8 +75,7 @@ export function Overgrowth({ projects, usage, notes = [] }: { projects: Project[
           </a>
           <h1>{site.headline}</h1>
           <p className="og-tagline">{site.intro}</p>
-          {garden && <WaterLedger idea={garden.idea} n={garden.n} />}
-          {usage && !garden && (
+          {usage && (
             <p className="og-ledger">
               {usage.perDay !== null && (
                 <>
