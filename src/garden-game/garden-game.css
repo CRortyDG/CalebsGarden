@@ -1,0 +1,240 @@
+/* Keep it green (/garden): the garden bed, the water tank and the choices. */
+.gg {
+  --gg-sky: #0c130d;
+  --gg-card: #131d13;
+  --gg-line: #27391f;
+  --gg-leaf: #79a852;
+  --gg-dry: #a88c4c;
+  --gg-water: #5f95a4;
+  --gg-bud: #f0b35c;
+  margin: 32px 0 48px;
+}
+.gg-hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  align-items: baseline;
+  font: 400 0.85rem var(--mono);
+  color: #b8c9a8;
+}
+.gg-hud b {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #e9f0df;
+}
+.gg-hud .is-bad b,
+.gg .is-bad {
+  color: var(--gg-dry);
+}
+.gg-date {
+  margin-left: auto;
+  color: #8fa283;
+}
+.gg-bed {
+  position: relative;
+  margin-top: 12px;
+  border: 1px solid var(--gg-line);
+  border-radius: 10px;
+  background: var(--gg-sky);
+  overflow: hidden;
+}
+.gg-canvas {
+  display: block;
+  width: 100%;
+  height: clamp(260px, 42vw, 420px);
+  touch-action: pan-y;
+}
+.gg-tip {
+  position: absolute;
+  top: 10px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 130px;
+  max-width: 200px;
+  padding: 8px 10px;
+  border: 1px solid var(--gg-line);
+  border-radius: 8px;
+  background: var(--gg-card);
+  font: 400 0.75rem/1.35 var(--mono);
+  color: #b8c9a8;
+  pointer-events: none;
+}
+.gg-tip b {
+  color: #e9f0df;
+}
+.gg-tip-event {
+  color: var(--gg-bud);
+}
+.gg-note {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  max-width: min(60%, 420px);
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--gg-bud);
+  background: rgba(19, 29, 19, 0.9);
+  font: 400 0.78rem/1.4 var(--mono);
+  color: #e9f0df;
+  animation: gg-in 0.3s ease;
+}
+@keyframes gg-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gg-note {
+    animation: none;
+  }
+}
+/* the month's water, as a tank in the corner */
+.gg-tank {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 54px;
+  height: 120px;
+  border: 1.5px solid rgba(184, 201, 168, 0.55);
+  border-radius: 8px 8px 12px 12px;
+  overflow: hidden;
+  background: rgba(19, 29, 19, 0.85);
+}
+.gg-tank-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--gg-water);
+  opacity: 0.85;
+  transition: height 0.2s linear;
+}
+.gg-tank-label {
+  position: absolute;
+  inset: auto 0 6px;
+  font: 600 0.72rem/1.1 var(--mono);
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 1px 2px #0008;
+}
+.gg-tank-label small {
+  display: block;
+  font-size: 0.55rem;
+  font-weight: 400;
+}
+.gg-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: none !important;
+  margin: 10px 0 0;
+  font: 400 0.74rem var(--mono);
+  color: #8fa283;
+}
+.gg-leaf,
+.gg-bud {
+  display: inline-block;
+  width: 12px;
+  height: 7px;
+  margin-left: 10px;
+  border-radius: 0 100% 0 100%;
+  background: var(--gg-leaf);
+}
+.gg-key > .gg-leaf:first-child {
+  margin-left: 0;
+}
+.gg-leaf.is-dry {
+  background: var(--gg-dry);
+}
+.gg-bud {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gg-bud);
+}
+.gg-pick,
+.gg-end {
+  margin-top: 22px;
+  padding: 20px;
+  border: 1px solid var(--gg-line);
+  border-radius: 10px;
+  background: var(--gg-card);
+}
+.gg-pick h2,
+.gg-end h2 {
+  margin: 0 0 14px;
+  font-size: 1.3rem;
+}
+.gg-month-done {
+  margin: 0 0 8px;
+  font: 400 0.8rem var(--mono);
+  color: #b8c9a8;
+}
+.gg-supplies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+.gg-supply {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--gg-line);
+  border-radius: 8px;
+  background: var(--gg-sky);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gg-supply:hover,
+.gg-supply:focus-visible {
+  border-color: var(--gg-leaf);
+}
+.gg-supply-name {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: #e9f0df;
+}
+.gg-supply-pitch {
+  font-size: 0.92rem;
+  color: #dfe9d3;
+}
+.gg-supply-real {
+  font: 400 0.72rem/1.4 var(--mono);
+  color: #8fa283;
+}
+.gg-controls {
+  margin-top: 14px;
+  font: 400 0.82rem var(--mono);
+  color: #b8c9a8;
+}
+.gg-link {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--gg-leaf);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.gg-end p {
+  margin: 0 0 12px;
+}
+@media (max-width: 760px) {
+  .gg-tank {
+    width: 44px;
+    height: 92px;
+  }
+  .gg-note {
+    max-width: calc(100% - 80px);
+  }
+}
