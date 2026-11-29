@@ -369,7 +369,7 @@ export function LiveGarden({ data }: { data: GardenSnapshot }) {
             {uncounted > 0 && ` Outlines aren't counted yet.`}
           </span>
         ) : (
-          <span>Cloudflare prices are its published paid rates (checked 15 Nov 2026). madtown&apos;s come from its database usage page.</span>
+          <span>Cloudflare and Upstash prices are their published rates (checked 29 Nov 2026). madtown&apos;s use comes from its database usage page; Dungeon Garden&apos;s from a metered test of a 4-hour game night.</span>
         )}
         <a href="/garden/play">Try running it yourself →</a>
       </footer>
