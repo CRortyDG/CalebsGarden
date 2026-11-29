@@ -62,7 +62,7 @@ export default async function GardenPlayPage() {
       </p>
       <p>
         madtown&apos;s water is the database. Today one visitor-day costs madtown about {CALLS_PER_VISIT.toLocaleString('en-US')} database calls, mostly open tabs asking
-        whether anything changed. The can, tap and barrel are Upstash&apos;s free tier, pay-as-you-go price and the $15 fixed plan I&apos;m on, and the
+        whether anything changed. Levels 1 and 4 draw each ask as about 7 database calls; that split is my estimate, the 6,500 a day is measured. The can, tap and barrel are Upstash&apos;s free tier, pay-as-you-go price and the $15 fixed plan I&apos;m on, and the
         barrel&apos;s limit is the one I measured on it. The greenhouse is Vercel, priced from one real billing cycle: a $20 minimum, plus logging, functions and
         builds that grow with traffic.
       </p>
