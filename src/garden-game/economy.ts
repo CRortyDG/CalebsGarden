@@ -128,10 +128,13 @@ export const ROOM_DAILY_LIMIT = Math.floor((ROOM_EVENTS_PER_SECOND * 86_400) / (
 /** The well on the free plan: 100,000 requests a day. */
 export const WELL_DAILY_VISITS = Math.floor(100_000 / WELL_REQUESTS_PER_VISIT);
 
-export type DigId = 'meter' | 'settings' | 'rooms' | 'move' | 'split';
+export type DigId = 'meter' | 'settings' | 'rooms' | 'move' | 'split' | 'ledger';
+export type SiteId = 'madtown' | 'dg' | 'cg';
 
 export interface Dig {
   id: DigId;
+  /** The pot it's for. */
+  site: SiteId;
   name: string;
   days: number;
   /** Dig that has to be finished first. */
@@ -144,6 +147,7 @@ export interface Dig {
 export const DIGS: Dig[] = [
   {
     id: 'meter',
+    site: 'madtown',
     name: 'Put a meter on the pot',
     days: 1,
     pitch: 'See how much water is left before it runs out.',
@@ -152,6 +156,7 @@ export const DIGS: Dig[] = [
   },
   {
     id: 'settings',
+    site: 'madtown',
     name: 'Turn off the sprinklers',
     days: 1,
     pitch: 'An evening in the settings. The greenhouse stops paying for logs and builds.',
@@ -160,6 +165,7 @@ export const DIGS: Dig[] = [
   },
   {
     id: 'rooms',
+    site: 'madtown',
     name: 'Dig a well: rooms that sleep',
     days: 7,
     pitch: 'About a week. Then visits barely drink, and the barrel isn’t needed.',
@@ -168,6 +174,7 @@ export const DIGS: Dig[] = [
   },
   {
     id: 'move',
+    site: 'madtown',
     name: 'Move to a cheaper greenhouse',
     days: 18,
     after: 'rooms',
@@ -177,12 +184,22 @@ export const DIGS: Dig[] = [
   },
   {
     id: 'split',
+    site: 'madtown',
     name: 'Split the room by neighbourhood',
     days: 5,
     after: 'rooms',
     pitch: `Only needed when it’s huge. One room holds about ${count(ROOM_DAILY_LIMIT)} people a day.`,
     real: 'One Durable Object handles about 1,000 requests a second. Give each part of town its own room, so no single room gets everyone.',
     done: 'The room is split. Each neighbourhood has its own, so there’s no ceiling on people any more.',
+  },
+  {
+    id: 'ledger',
+    site: 'dg',
+    name: 'Read only the new lines',
+    days: 3,
+    pitch: 'A few evenings. Older tables stop hitting the free plan’s daily limit.',
+    real: 'Every time a Dungeon Garden room wakes up, it re-reads the whole money ledger. About 20 nights in, that caps the free plan at about 12 sessions a day. Keep a running total instead.',
+    done: 'Rooms now read only what’s new. The free plan fits about 240 sessions a day again, however old the table.',
   },
 ];
 export const dig = (id: DigId) => DIGS.find((d) => d.id === id)!;
@@ -226,3 +243,39 @@ export const WORKERS = {
 
 /** Cost per 1,000 visits, the garden's one number. */
 export const per1000 = (usd: number, visits: number) => (visits > 0 ? (usd / visits) * 1000 : 0);
+
+// ---------------------------------------------------------------- Dungeon Garden
+// Measured in Dungeon Garden's capacity report (CAPACITY_REPORT.md, 14 Nov 2026): a local
+// simulation of one session (a DM laptop, a TV and 5 phones for 4 hours) on the real code.
+
+export const DG = {
+  /** People at one session: the DM and five players. */
+  people: 6,
+  workerRequests: 412,
+  doRequests: 387,
+  /** Awake time with hibernating WebSockets, the report's conservative figure. */
+  gbSeconds: 1.6,
+  rowsWritten: 312,
+  /** Rows read: a new campaign, and one about 20 nights in (the ledger is re-read on every wake). */
+  rowsReadNew: 11_000,
+  rowsReadOld: 395_000,
+  /** One image upload an hour of about 1 MB, kept while the campaign is active. */
+  r2Gb: 0.0035,
+  r2Writes: 4,
+  /** Free plan, sessions a UTC day before the first limit: rows read for established campaigns, Worker requests once that's fixed. */
+  freeSessionsOld: 12,
+  freeSessionsNew: 240,
+};
+
+/** Workers Paid allowances and prices that Dungeon Garden uses, a month. */
+export const DG_PAID = {
+  fee: 5,
+  workerRequests: { included: 10_000_000, perMillion: 0.3 },
+  doRequests: { included: 1_000_000, perMillion: 0.15 },
+  gbSeconds: { included: 400_000, perMillion: 12.5 },
+  rowsWritten: { included: 50_000_000, perMillion: 1 },
+  rowsRead: { included: 25_000_000_000, perMillion: 0.001 },
+  r2Writes: { included: 1_000_000, perMillion: 4.5 },
+  /** GB-month of image storage. */
+  r2Storage: { included: 10, perGb: 0.015 },
+};

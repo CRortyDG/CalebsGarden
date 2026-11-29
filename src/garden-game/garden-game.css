@@ -488,3 +488,113 @@
   align-self: flex-start;
   margin-top: 4px;
 }
+
+/* v4: pots you switch on, radio choices, one Start button */
+.gg-pots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.gg-pots legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+  color: #e9f0df;
+}
+.gg-pot {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px;
+  border: 1px dashed var(--gg-line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.gg-pot.is-on {
+  border-style: solid;
+  border-color: var(--gg-leaf);
+  background: rgba(121, 168, 82, 0.06);
+}
+.gg-pot input {
+  margin-top: 4px;
+  accent-color: var(--gg-leaf);
+}
+.gg-pot span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.gg-pot b {
+  color: #e9f0df;
+}
+.gg-pot em {
+  font: normal 400 0.7rem var(--mono);
+  color: var(--gg-bud);
+}
+.gg-pot em.is-real {
+  color: var(--gg-leaf);
+}
+.gg-pot small {
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #b8c9a8;
+}
+.gg-choose {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+.gg-choose legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+  color: #e9f0df;
+}
+label.gg-supply {
+  position: relative;
+  padding-left: 38px;
+}
+label.gg-supply input[type='radio'] {
+  position: absolute;
+  left: 13px;
+  top: 17px;
+  accent-color: var(--gg-leaf);
+}
+.gg-supply.is-on {
+  border-color: var(--gg-leaf);
+  background: rgba(121, 168, 82, 0.06);
+}
+.gg-supply-name small {
+  margin-left: 4px;
+  font: 400 0.72rem var(--mono);
+  color: #8fd0e0;
+}
+.gg-dig-for {
+  font: 400 0.7rem var(--mono);
+  color: var(--gg-bud);
+}
+.gg-go {
+  margin-top: 18px;
+}
+ul.gg-ahead {
+  margin: -4px 0 14px;
+  padding-left: 18px;
+}
+ul.gg-ahead li {
+  margin: 2px 0;
+}
+.gg-status {
+  flex-direction: column;
+}
+.gg-table thead th:first-child {
+  text-align: left;
+}
+.gg-table th[scope='row'] {
+  min-width: 8.5em;
+}
+.gg-end .gg-span {
+  margin-top: -6px !important;
+}
