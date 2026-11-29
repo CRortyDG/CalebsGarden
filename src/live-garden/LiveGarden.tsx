@@ -8,6 +8,8 @@ import './live-garden.css';
 import { useEffect, useState } from 'react';
 import { seededRandom, seedFrom } from '@/overgrowth/vines';
 import type { GardenSnapshot, PotNumbers } from './data';
+import { Roots } from './Roots';
+import { SITES, type Crop } from './sites';
 
 type View = 'garden' | 'roots';
 
@@ -19,39 +21,192 @@ const people = (n: number) => (n < 10 ? 'under 10' : fmt(n));
 /** Plant height, 0..1: log scale so 10 and 1,000 visits a day both read. */
 const size = (perDay: number) => Math.max(0.12, Math.min(1, Math.log10(1 + perDay) / Math.log10(1 + 2000)));
 
-function Plant({ id, perDay }: { id: string; perDay: number | null }) {
-  const R = seededRandom(seedFrom(id));
-  const ghost = perDay === null;
-  const h = 40 + (ghost ? 0.55 : size(perDay)) * 150; // stem length in the 190-high plant area
-  const top = 192 - h;
-  const sway = (R() - 0.5) * 30;
-  const stem = `M80 192 C ${80 + sway * 0.2} ${192 - h * 0.35}, ${80 + sway} ${192 - h * 0.7}, ${80 + sway * 0.6} ${top}`;
-  // leaves along the stem; more for more visits, a fixed handful for a pot not counted yet
-  const count = ghost ? 8 : Math.max(4, Math.min(34, Math.round(Math.sqrt(perDay ?? 0) * 1.6)));
-  const leaves = Array.from({ length: count }, (_, k) => {
-    const t = 0.15 + (k / count) * 0.85;
-    // a point on the cubic, roughly
-    const u = 1 - t;
-    const x = u * u * u * 80 + 3 * u * u * t * (80 + sway * 0.2) + 3 * u * t * t * (80 + sway) + t * t * t * (80 + sway * 0.6);
-    const y = u * u * u * 192 + 3 * u * u * t * (192 - h * 0.35) + 3 * u * t * t * (192 - h * 0.7) + t * t * t * top;
-    const side = k % 2 ? 1 : -1;
-    const len = 12 + (1 - t) * 10 + R() * 5;
-    const a = side * (35 + R() * 25) - 90 + (side > 0 ? 90 : -90) * 0.4;
-    return { x, y, len, a, k, light: R() < 0.5 };
-  });
+const f1 = (n: number) => n.toFixed(1);
+/** A pointed leaf, base at 0,0, pointing along +x. */
+const pointed = (l: number) => `M0 0 Q${f1(l * 0.5)} ${f1(-l * 0.38)} ${f1(l)} 0 Q${f1(l * 0.5)} ${f1(l * 0.38)} 0 0`;
+/** A round leaf (pumpkin, basil). */
+const round = (l: number) =>
+  `M0 0 Q${f1(l * 0.15)} ${f1(-l * 0.62)} ${f1(l * 0.62)} ${f1(-l * 0.5)} Q${f1(l * 1.05)} 0 ${f1(l * 0.62)} ${f1(l * 0.5)} Q${f1(l * 0.15)} ${f1(l * 0.62)} 0 0`;
+
+function Leaf({ x, y, a, d, k, light }: { x: number; y: number; a: number; d: string; k: number; light?: boolean }) {
   return (
-    <g className={`lg-plant ${ghost ? 'is-ghost' : ''}`}>
-      <path className="lg-stem" d={stem} />
-      {leaves.map((l) => (
-        <path
-          key={l.k}
-          className={`lg-leaf ${l.light ? 'is-light' : ''}`}
-          style={{ '--d': `${0.25 + l.k * 0.035}s` } as React.CSSProperties}
-          transform={`translate(${l.x.toFixed(1)} ${l.y.toFixed(1)}) rotate(${l.a.toFixed(0)})`}
-          d={`M0 0 Q${l.len * 0.5} ${-l.len * 0.38} ${l.len} 0 Q${l.len * 0.5} ${l.len * 0.38} 0 0`}
+    <path
+      className={`lg-leaf ${light ? 'is-light' : ''}`}
+      style={{ '--d': `${0.25 + k * 0.035}s` } as React.CSSProperties}
+      transform={`translate(${f1(x)} ${f1(y)}) rotate(${a.toFixed(0)})`}
+      d={d}
+    />
+  );
+}
+
+/** A point on a cubic from the soil (80,192) up to the stem's top. */
+function stemAt(t: number, sway: number, h: number) {
+  const u = 1 - t;
+  const top = 192 - h;
+  const x = u * u * u * 80 + 3 * u * u * t * (80 + sway * 0.2) + 3 * u * t * t * (80 + sway) + t * t * t * (80 + sway * 0.6);
+  const y = u * u * u * 192 + 3 * u * u * t * (192 - h * 0.35) + 3 * u * t * t * (192 - h * 0.7) + t * t * t * top;
+  return { x, y };
+}
+const stemPath = (sway: number, h: number) =>
+  `M80 192 C ${f1(80 + sway * 0.2)} ${f1(192 - h * 0.35)}, ${f1(80 + sway)} ${f1(192 - h * 0.7)}, ${f1(80 + sway * 0.6)} ${f1(192 - h)}`;
+
+// madtown: a staked tomato; more visits, more trusses of fruit
+function Tomato({ s, seed, fruit }: { s: number; seed: string; fruit: number }) {
+  // seeded fresh each render, so the server and the browser draw the same plant
+  const R = seededRandom(seedFrom(seed));
+  const h = 50 + s * 140;
+  const sway = (R() - 0.5) * 24;
+  const count = Math.round(8 + s * 22);
+  return (
+    <>
+      <path className="lg-stake" d={`M${80 + sway * 0.4 + 9} 196 V${f1(192 - h * 0.92)}`} />
+      <path className="lg-stem" d={stemPath(sway, h)} />
+      {Array.from({ length: count }, (_, k) => {
+        const t = 0.12 + (k / count) * 0.88;
+        const p = stemAt(t, sway, h);
+        const side = k % 2 ? 1 : -1;
+        return <Leaf key={k} k={k} x={p.x} y={p.y} a={side > 0 ? -25 - R() * 25 : -155 + R() * 25} d={pointed(11 + (1 - t) * 9 + R() * 4)} light={R() < 0.5} />;
+      })}
+      {Array.from({ length: fruit }, (_, k) => {
+        const t = 0.25 + (k / Math.max(1, fruit)) * 0.6;
+        const p = stemAt(t, sway, h);
+        const side = k % 2 ? 1 : -1;
+        return <circle key={k} className="lg-fruit is-tomato" style={{ '--d': `${1 + k * 0.12}s` } as React.CSSProperties} cx={f1(p.x + side * (7 + R() * 4))} cy={f1(p.y + 6)} r={f1(4.5 + R() * 2)} />;
+      })}
+    </>
+  );
+}
+
+// Dungeon Garden: a pumpkin vine spilling over the rim
+function Pumpkin({ s, seed, fruit }: { s: number; seed: string; fruit: number }) {
+  // seeded fresh each render, so the server and the browser draw the same plant
+  const R = seededRandom(seedFrom(seed));
+  const reach = 40 + s * 60;
+  const vine = `M78 192 C 70 ${f1(160 - s * 30)}, ${f1(96 + reach * 0.3)} ${f1(140 - s * 30)}, ${f1(100 + reach * 0.5)} 186 S ${f1(118 + reach * 0.4)} 236, ${f1(120 + reach * 0.45)} 252`;
+  const leaves = Math.round(4 + s * 7);
+  return (
+    <>
+      <path className="lg-stem is-vine" d={vine} />
+      {Array.from({ length: leaves }, (_, k) => {
+        const x = 56 + (k / leaves) * (40 + reach * 0.5) + R() * 8;
+        const y = 178 - Math.sin((k / leaves) * Math.PI) * (16 + s * 34) + R() * 8;
+        return <Leaf key={k} k={k} x={x} y={y} a={-90 + (R() - 0.5) * 120} d={round(16 + s * 10 + R() * 5)} light={R() < 0.4} />;
+      })}
+      {Array.from({ length: fruit }, (_, k) => {
+        const big = k === 0;
+        const cx = big ? 66 + R() * 6 : 98 + k * 10;
+        const cy = big ? 183 : 176 - k * 4;
+        const rx = big ? 13 + s * 6 : 8;
+        const ry = rx * 0.78;
+        return (
+          <g key={k} className="lg-fruit is-pumpkin" style={{ '--d': `${1 + k * 0.15}s` } as React.CSSProperties}>
+            <ellipse cx={cx} cy={cy} rx={rx} ry={ry} />
+            <path className="lg-rib" d={`M${cx} ${f1(cy - ry)} V${f1(cy + ry)} M${f1(cx - rx * 0.5)} ${f1(cy - ry * 0.85)} Q${f1(cx - rx * 0.62)} ${cy} ${f1(cx - rx * 0.5)} ${f1(cy + ry * 0.85)} M${f1(cx + rx * 0.5)} ${f1(cy - ry * 0.85)} Q${f1(cx + rx * 0.62)} ${cy} ${f1(cx + rx * 0.5)} ${f1(cy + ry * 0.85)}`} />
+            <path className="lg-stalk" d={`M${cx} ${f1(cy - ry)} l2 -5`} />
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+// calebs.garden: a sunflower, the home page's flower
+function Sunflower({ s, seed }: { s: number; seed: string }) {
+  // seeded fresh each render, so the server and the browser draw the same plant
+  const R = seededRandom(seedFrom(seed));
+  const h = 70 + s * 120;
+  const sway = (R() - 0.5) * 14;
+  const top = stemAt(1, sway, h);
+  const head = 9 + s * 9;
+  return (
+    <>
+      <path className="lg-stem is-thick" d={stemPath(sway, h)} />
+      {[0.22, 0.42, 0.62].map((t, k) => {
+        const p = stemAt(t, sway, h);
+        return (
+          <g key={k}>
+            <Leaf k={k * 2} x={p.x} y={p.y} a={-20 - R() * 15} d={round(20 + s * 8 - k * 3)} light />
+            <Leaf k={k * 2 + 1} x={p.x} y={p.y + 4} a={-160 + R() * 15} d={round(19 + s * 8 - k * 3)} />
+          </g>
+        );
+      })}
+      <g className="lg-fruit is-sunflower" style={{ '--d': '1.1s' } as React.CSSProperties} transform={`translate(${f1(top.x)} ${f1(top.y)})`}>
+        {Array.from({ length: 14 }, (_, k) => (
+          <ellipse key={k} className="lg-petal" cx="0" cy={f1(-head - 4)} rx="3.4" ry="7" transform={`rotate(${(k * 360) / 14})`} />
+        ))}
+        <circle className="lg-seedhead" r={f1(head)} />
+      </g>
+    </>
+  );
+}
+
+// the seedling tools: a pot of herbs
+function Herbs({ s, seed }: { s: number; seed: string }) {
+  // seeded fresh each render, so the server and the browser draw the same plant
+  const R = seededRandom(seedFrom(seed));
+  const stems = 6;
+  return (
+    <>
+      {Array.from({ length: stems }, (_, i) => {
+        const lean = (i - (stems - 1) / 2) * 9 + (R() - 0.5) * 6;
+        const h = 30 + s * 60 + R() * 18;
+        const tx = 80 + lean * 1.6;
+        const ty = 192 - h;
+        const d = `M${80 + lean * 0.3} 192 Q${f1(80 + lean * 0.6)} ${f1(192 - h * 0.6)} ${f1(tx)} ${f1(ty)}`;
+        const pairs = 3;
+        return (
+          <g key={i}>
+            <path className="lg-stem is-thin" d={d} />
+            {Array.from({ length: pairs }, (_, k) => {
+              const t = 0.45 + (k / pairs) * 0.55;
+              const x = (1 - t) * (1 - t) * (80 + lean * 0.3) + 2 * (1 - t) * t * (80 + lean * 0.6) + t * t * tx;
+              const y = (1 - t) * (1 - t) * 192 + 2 * (1 - t) * t * (192 - h * 0.6) + t * t * ty;
+              const l = 7 + (1 - t) * 5 + s * 3;
+              return (
+                <g key={k}>
+                  <Leaf k={i * 3 + k} x={x} y={y} a={-40 + lean} d={round(l)} light={k === pairs - 1} />
+                  <Leaf k={i * 3 + k} x={x} y={y} a={-140 + lean} d={round(l)} />
+                </g>
+              );
+            })}
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+function Plant({ id, crop, perDay }: { id: string; crop: Crop; perDay: number | null }) {
+  const ghost = perDay === null;
+  const s = ghost ? 0.55 : size(perDay);
+  // fruit for the fruiting crops: one for every few dozen visits a day, a fixed few when not counted
+  const fruit = ghost ? 2 : Math.max(1, Math.min(9, Math.round(Math.sqrt(perDay) / 2.4)));
+  return (
+    <g className={`lg-plant is-${crop} ${ghost ? 'is-ghost' : ''}`}>
+      {crop === 'tomato' && <Tomato s={s} seed={id} fruit={fruit} />}
+      {crop === 'pumpkin' && <Pumpkin s={s} seed={id} fruit={Math.min(3, fruit)} />}
+      {crop === 'sunflower' && <Sunflower s={s} seed={id} />}
+      {crop === 'herbs' && <Herbs s={s} seed={id} />}
+    </g>
+  );
+}
+
+/** A free tier: a small cloud raining on just this pot. */
+function Rain({ seed }: { seed: string }) {
+  const R = seededRandom(seedFrom(seed + 'rain'));
+  return (
+    <g className="lg-potrain">
+      <path className="lg-potcloud" d="M50 26 Q38 26 41 17 Q43 10 53 12 Q57 2 70 4 Q79 -2 88 6 Q100 2 105 12 Q118 11 118 20 Q119 28 108 26 Z" />
+      {Array.from({ length: 11 }, (_, i) => (
+        <line
+          key={i}
+          x1={f1(48 + i * 6.4 + R() * 3)}
+          x2={f1(48 + i * 6.4 + R() * 3)}
+          y1="32"
+          y2="42"
+          style={{ animationDelay: `${(R() * 1.4).toFixed(2)}s` } as React.CSSProperties}
         />
       ))}
-      {!ghost && <circle className="lg-bloom" cx={80 + sway * 0.6} cy={top - 3} r={perDay! >= 100 ? 6 : 4} />}
     </g>
   );
 }
@@ -63,7 +218,8 @@ function Pot({ p, open, onOpen }: { p: PotNumbers; open: boolean; onOpen: () => 
     <div className={`lg-pot is-${s.water} ${open ? 'is-open' : ''}`}>
       <button type="button" className="lg-pot-hit" onClick={onOpen} aria-expanded={open} aria-controls={`lg-card-${s.id}`}>
         <svg viewBox="0 0 160 260" className="lg-pot-art" aria-hidden="true">
-          <Plant id={s.id} perDay={p.perDay} />
+          {s.water === 'rain' && <Rain seed={s.id} />}
+          <Plant id={s.id} crop={s.crop} perDay={p.perDay} />
           <path className="lg-pot-body" d="M38 196 H122 L112 252 H48 Z" />
           <rect className="lg-pot-rim" x="32" y="188" width="96" height="12" rx="3" />
         </svg>
@@ -108,7 +264,7 @@ function Barrel({ used }: { used: number | null }) {
         <path className="lg-barrel-body" d="M22 96 Q16 170 24 246 H96 Q104 170 98 96 Z" />
         <path className="lg-barrel-hoop" d="M19 130 H101 M18 212 H102" />
         {/* the pipe out to madtown's pot */}
-        <path className="lg-pipe" d="M98 226 H150" />
+        <path className="lg-pipe" d="M98 226 H170" />
       </svg>
       <span className="lg-barrel-label">
         Paid water
@@ -118,39 +274,10 @@ function Barrel({ used }: { used: number | null }) {
   );
 }
 
-function Roots({ p }: { p: PotNumbers }) {
-  const r = p.site.roots;
-  return (
-    <section className="lg-roots-col" aria-labelledby={`lg-roots-${p.site.id}`}>
-      <h2 id={`lg-roots-${p.site.id}`}>{p.site.name}</h2>
-      <ol className="lg-root-list">
-        {r.nodes.map((n, i) => (
-          <li key={n.name} className={n.planned ? 'is-planned' : ''}>
-            <div className="lg-node">
-              <b>{n.name}</b>
-              <span>{n.what}</span>
-              <span className="lg-node-cost">{n.cost}</span>
-            </div>
-            {r.links[i] && (
-              <p className={`lg-link ${r.links[i].leak ? 'is-leak' : ''} ${r.nodes[i + 1]?.planned ? 'is-planned' : ''}`}>
-                <svg viewBox="0 0 24 56" aria-hidden="true">
-                  <path d={`M12 0 C ${i % 2 ? 4 : 20} 18, ${i % 2 ? 20 : 4} 38, 12 56`} />
-                </svg>
-                <span>{r.links[i].label}</span>
-              </p>
-            )}
-          </li>
-        ))}
-      </ol>
-      <p className="lg-per-request">{r.perRequest}</p>
-      <p className="lg-roots-note">{r.note}</p>
-    </section>
-  );
-}
-
 export function LiveGarden({ data }: { data: GardenSnapshot }) {
   const [view, setView] = useState<View>('garden');
   const [open, setOpen] = useState<string | null>(null);
+  const [rootSite, setRootSite] = useState(SITES[0].id);
 
   // #roots opens the technical view, so it can be linked to
   useEffect(() => {
@@ -205,7 +332,7 @@ export function LiveGarden({ data }: { data: GardenSnapshot }) {
           </p>
         ) : (
           <p className="lg-lead">
-            What one visit touches under each pot, and what each request costs. Dashed roots are planned; the orange one is a leak.
+            Under each pot: every part one visit touches, what travels between them, and what each request costs. Turn on layers for more.
           </p>
         )}
         {data.per1000 !== null && (
@@ -222,19 +349,6 @@ export function LiveGarden({ data }: { data: GardenSnapshot }) {
 
       <div className="lg-stage">
         <div className="lg-scene" aria-hidden={view !== 'garden'} inert={view !== 'garden' ? true : undefined}>
-          <div className="lg-sky" aria-hidden="true">
-            <span className="lg-cloud">
-              <svg viewBox="0 0 120 48">
-                <path d="M16 40 Q2 40 6 28 Q8 18 22 20 Q26 6 44 8 Q56 0 68 10 Q84 4 92 18 Q112 16 112 30 Q114 42 98 40 Z" />
-              </svg>
-              <small>Free tiers fall as rain</small>
-            </span>
-            <span className="lg-rain">
-              {Array.from({ length: 26 }, (_, i) => (
-                <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 0.23) % 1.6}s` } as React.CSSProperties} />
-              ))}
-            </span>
-          </div>
           <div className="lg-shelf">
             <Barrel used={data.barrelUsed} />
             {[...paid, ...free].map((p) => (
@@ -244,17 +358,15 @@ export function LiveGarden({ data }: { data: GardenSnapshot }) {
         </div>
 
         <div className="lg-under" aria-hidden={view !== 'roots'} inert={view !== 'roots' ? true : undefined}>
-          {data.pots.map((p) => (
-            <Roots key={p.site.id} p={p} />
-          ))}
+          <Roots site={SITES.find((x) => x.id === rootSite) ?? SITES[0]} sites={SITES} onSite={setRootSite} />
         </div>
       </div>
 
       <footer className="lg-foot">
         {view === 'garden' ? (
           <span>
-            Plant size is visits a day this week, on a log scale. Tap a pot for its numbers.
-            {uncounted > 0 && ` ${uncounted} pots aren't counted yet, so they're drawn as outlines.`}
+            A cloud means a free tier, the barrel is the one paid plan, and plant size is visits a day this week (log scale).
+            {uncounted > 0 && ` Outlines aren't counted yet.`}
           </span>
         ) : (
           <span>Cloudflare prices are its published paid rates (checked 15 Nov 2026). madtown&apos;s come from its database usage page.</span>
