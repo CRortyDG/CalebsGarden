@@ -4,6 +4,7 @@ import '../../case-studies/_shared/case-study.css';
 import { MADTOWN_EVENTS } from '@/madtown-events';
 import { getMadtownTimeline } from '@/madtown-timeline';
 import { GardenGame, LEAF, type GameDay } from '@/garden-game/GardenGame';
+import { withExamples } from '@/garden-game/sim';
 import { CALLS_PER_VISIT, WORKER_REQUESTS_PER_VISIT } from '@/garden-game/economy';
 
 export const revalidate = 900; // like /madtown: the timeline fetch itself is kept for 12 hours
@@ -25,7 +26,7 @@ export default async function GardenPlayPage() {
     .filter((d) => d.visitors !== null)
     .slice(1)
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((d) => ({ date: d.date, visitors: d.visitors!, event: MADTOWN_EVENTS.find((e) => e.date === d.date)?.title }));
+    .map((d) => withExamples(d.date, d.visitors!, MADTOWN_EVENTS.find((e) => e.date === d.date)?.title));
 
   return (
     <main className="cs cs-essay">
@@ -35,7 +36,7 @@ export default async function GardenPlayPage() {
       <header className="cs-head">
         <p className="cs-kicker">A small game</p>
         <h1>Keep it green</h1>
-        <p className="cs-dek">Run madtown.today yourself, on its real visitors, and try to serve everyone for less than I do.</p>
+        <p className="cs-dek">Run my sites yourself, on madtown.today&apos;s real visitors, and try to serve everyone for less than I do.</p>
       </header>
 
       {days.length > 7 ? (
@@ -50,7 +51,12 @@ export default async function GardenPlayPage() {
         Madison day, and a leaf is {LEAF} of them. After the real months you can grow it: four made-up months at 10, 100, 1,000 and 10,000 times the last four weeks, up to a few million people a day. They say they're made up; the prices and limits are real.
       </p>
       <p>
-        The water is the database. Today one visitor-day costs madtown about {CALLS_PER_VISIT.toLocaleString('en-US')} database calls, mostly open tabs asking
+        Dungeon Garden and calebs.garden don&apos;t publish counts, so they play an example: ten tables of six playing one night a week each, and a few dozen
+        readers a day. Dungeon Garden&apos;s costs per session are measured: its capacity report replayed a four-hour session (a DM laptop, a TV and five
+        phones) on the real code and counted every request, row and upload. That&apos;s also where the 12-sessions-a-day limit for older tables comes from.
+      </p>
+      <p>
+        madtown&apos;s water is the database. Today one visitor-day costs madtown about {CALLS_PER_VISIT.toLocaleString('en-US')} database calls, mostly open tabs asking
         whether anything changed. The can, tap and barrel are Upstash&apos;s free tier, pay-as-you-go price and the $15 fixed plan I&apos;m on, and the
         barrel&apos;s limit is the one I measured on it. The greenhouse is Vercel, priced from one real billing cycle: a $20 minimum, plus logging, functions and
         builds that grow with traffic.
