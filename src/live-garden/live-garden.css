@@ -13,6 +13,15 @@
   --lg-leak: #e08a5b;
   --lg-text: #e9f0df;
   --lg-dim: #8fa283;
+  /* the roots picture */
+  --la-drop: #9fd3e0;
+  --la-bulb: #d8c39a;
+  --la-tuber: #a77b52;
+  --la-geode: #a99be0;
+  --la-myc: #e7e2cf;
+  --la-pot: #86593a;
+  --la-pot-dark: #5e3f28;
+  --la-deep: #0b0805;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -120,6 +129,20 @@
   .lg-under {
     transition: opacity 0.01s;
   }
+}
+
+/* the roots run long, so in that view the page itself scrolls (the garden stays one screen) */
+.lg.is-roots {
+  height: auto;
+  min-height: 100svh;
+  overflow: visible;
+}
+.lg.is-roots .lg-stage {
+  flex: none;
+}
+.lg.is-roots .lg-under {
+  position: relative;
+  overflow: visible;
 }
 
 /* the garden */
@@ -444,6 +467,7 @@
   --lr-cost: var(--lg-bloom);
   --lr-data: var(--lg-water);
   --lr-limits: #d98aa0;
+  --lr-wire: #a9b8e8;
   --lr-node: #18110b;
   --lr-ink: #d8cbb6;
   display: flex;
@@ -500,6 +524,7 @@
 .lr-chip.is-cost[aria-pressed='true'] { color: var(--lr-cost); }
 .lr-chip.is-data[aria-pressed='true'] { color: var(--lr-data); }
 .lr-chip.is-limits[aria-pressed='true'] { color: var(--lr-limits); }
+.lr-chip.is-wire[aria-pressed='true'] { color: var(--lr-wire); }
 .lr-chip.is-planned[aria-pressed='true'] { color: #b9a78c; }
 
 .lr-body {
@@ -612,6 +637,77 @@
 .lr-ann.is-cost { color: var(--lr-cost); }
 .lr-ann.is-data { color: var(--lr-data); }
 .lr-ann.is-limits { color: var(--lr-limits); }
+.lr-ann.is-wire { color: var(--lr-wire); }
+
+/* a pinned or hovered request: its root and both ends light up, the rest steps back */
+.lr-wire {
+  transition: opacity 0.2s ease;
+}
+.lr-wire.is-dim {
+  opacity: 0.3;
+}
+.lr-wire circle {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.lr-node.is-hot {
+  border-color: #e2c8a4;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #e2c8a4 22%, transparent);
+}
+.lr-req {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lr-req:hover,
+.lr-reqs li.is-hot .lr-req {
+  background: color-mix(in srgb, var(--lg-root) 16%, transparent);
+}
+.lr-req:focus-visible {
+  outline: 2px solid var(--lg-leaf-light);
+  outline-offset: 1px;
+}
+.lr-req[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--lg-root);
+}
+
+/* what the lines mean */
+.lr-legend {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  font: 400 0.66rem var(--mono);
+  color: var(--lg-dim);
+}
+.lr-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 22px;
+  height: 0;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-top: 3px solid var(--lg-root);
+}
+.lr-legend .is-leak::before {
+  border-top-color: var(--lg-leak);
+}
+.lr-legend .is-planned::before {
+  border-top-style: dashed;
+  border-top-color: #6b5a46;
+}
 
 .lr-side {
   display: flex;
@@ -627,9 +723,6 @@
   list-style: none;
 }
 .lr-reqs li {
-  display: grid;
-  grid-template-columns: 20px 1fr;
-  gap: 8px;
   font: 400 0.7rem/1.4 var(--mono);
   color: #b7a78f;
 }
@@ -766,4 +859,145 @@
     width: auto;
     transform: none;
   }
+}
+
+/* the roots as a picture (RootsArt): a slice of soil under the pots */
+.lr-mode {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--lg-line);
+  border-radius: 999px;
+}
+.lr-mode button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font: 500 0.74rem var(--mono);
+  color: var(--lg-dim);
+  cursor: pointer;
+}
+.lr-mode button[aria-pressed='true'] {
+  background: var(--lg-card);
+  color: var(--lg-text);
+  box-shadow: inset 0 0 0 1px var(--lg-root);
+}
+.lr-bar {
+  align-items: center;
+}
+.lr.is-art .lr-bar {
+  justify-content: flex-start;
+}
+/* in the picture every pot is drawn at once, so the site tabs only matter on a phone */
+@media (min-width: 761px) {
+  .lr.is-art .lr-sites {
+    display: none;
+  }
+}
+.la {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.la-stage {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  cursor: crosshair;
+}
+.la-canvas {
+  display: block;
+  width: 100%;
+}
+.la-card {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 260px;
+  padding: 10px 12px 11px;
+  border: 1px solid var(--lg-root);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--lr-node) 94%, transparent);
+  font: 400 0.7rem/1.4 var(--mono);
+  color: var(--lr-ink);
+  cursor: auto;
+}
+.la-card-site {
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lg-dim);
+}
+.la-card b {
+  font: 600 0.86rem/1.3 var(--display);
+  color: var(--lg-text);
+}
+.la-card em {
+  font: italic 400 0.66rem var(--mono);
+  color: var(--lg-dim);
+}
+.la-card .is-cost {
+  color: var(--lr-cost);
+}
+.la-card .is-leak {
+  color: var(--lg-leak);
+}
+.la-card button {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 500 0.7rem var(--mono);
+  color: var(--lg-leaf-light);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.la-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  font: 400 0.68rem var(--mono);
+  color: var(--lg-dim);
+}
+.la-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  border-radius: 50%;
+}
+.la-legend .is-drop::before {
+  background: var(--la-drop);
+  box-shadow: 0 0 6px var(--la-drop);
+}
+.la-legend .is-leak::before {
+  background: var(--lg-leak);
+  box-shadow: 0 0 6px var(--lg-leak);
+}
+.la-legend .is-bulb::before {
+  background: var(--la-bulb);
+  border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
+}
+.la-legend .is-tuber::before {
+  width: 13px;
+  background: var(--la-tuber);
+}
+.la-legend .is-pool::before {
+  width: 14px;
+  height: 7px;
+  background: var(--lg-water);
+}
+.la-legend .is-myc::before {
+  width: 16px;
+  height: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--la-myc);
+  opacity: 0.6;
 }
