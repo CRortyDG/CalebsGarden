@@ -11,6 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE}/` },
     { url: `${SITE}/experience` },
     { url: `${SITE}/madtown` },
+    { url: `${SITE}/garden` },
     { url: `${SITE}/garden/play` },
     { url: `${SITE}/reels` },
     { url: `${SITE}/case-studies` },

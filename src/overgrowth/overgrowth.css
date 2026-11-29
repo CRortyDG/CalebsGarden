@@ -676,3 +676,72 @@ main:has(> .cs-vines) > :not(.cs-vines) {
   position: relative;
   z-index: 1;
 }
+
+/* Prototype (?garden=): the vines carry the real numbers and the cost is water */
+.og-hero canvas.og-rain {
+  z-index: 0;
+  pointer-events: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.og-water {
+  --grow: 0;
+  position: absolute;
+  z-index: 1;
+  right: clamp(20px, 4vw, 64px);
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+.og-water-tick {
+  font: 500 9px var(--mono);
+  fill: #8fa283;
+  letter-spacing: 0.04em;
+}
+.og-water-label {
+  margin-top: -2px;
+  font: 600 0.9rem var(--mono);
+  color: #e9f0df;
+  text-align: center;
+  line-height: 1.15;
+}
+.og-water-label small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.68rem;
+  color: #8fa283;
+}
+.og-gauge-water {
+  fill: #5f95a4;
+  fill-opacity: 0.85;
+  transform-box: fill-box;
+  transform-origin: bottom;
+  transform: scaleY(var(--grow));
+}
+.og-gauge .og-water-label {
+  margin: 2px 0 0 -24px;
+}
+.og-soil-needle {
+  transform-origin: 60px 60px;
+  transform: rotate(calc(-70deg + (var(--needle) + 70deg) * var(--grow)));
+}
+@media (max-width: 760px) {
+  /* on a phone the left gutter beside the text is free: the gauge or meter stands there, small */
+  .og-water {
+    right: auto;
+    left: 4px;
+    bottom: auto;
+    top: 300px;
+    transform: scale(0.62);
+    transform-origin: top left;
+  }
+  .og-soil {
+    left: 2px;
+    transform: scale(0.46);
+  }
+  .og-soil .og-water-label small {
+    display: none;
+  }
+}

@@ -30,7 +30,7 @@ export default async function GardenPlayPage() {
   return (
     <main className="cs cs-essay">
       <p className="back">
-        <Link href="/">← calebs.garden</Link>
+        <Link href="/garden">← the garden</Link>
       </p>
       <header className="cs-head">
         <p className="cs-kicker">A small game</p>
