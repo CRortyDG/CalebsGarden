@@ -332,7 +332,7 @@ export function LiveGarden({ data }: { data: GardenSnapshot }) {
           </p>
         ) : (
           <p className="lg-lead">
-            Under each pot: every part one visit touches, what travels between them, and what each request costs. Turn on layers for more.
+            Under each pot, the roots: every drop is a request on its way down, and orange is water wasted on requests nobody needed. Tap anything, or open the detailed map for every part and price.
           </p>
         )}
         {data.per1000 !== null && (
@@ -358,7 +358,7 @@ export function LiveGarden({ data }: { data: GardenSnapshot }) {
         </div>
 
         <div className="lg-under" aria-hidden={view !== 'roots'} inert={view !== 'roots' ? true : undefined}>
-          <Roots site={SITES.find((x) => x.id === rootSite) ?? SITES[0]} sites={SITES} onSite={setRootSite} />
+          <Roots site={SITES.find((x) => x.id === rootSite) ?? SITES[0]} sites={SITES} onSite={setRootSite} active={view === 'roots'} />
         </div>
       </div>
 

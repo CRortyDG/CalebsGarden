@@ -41,6 +41,8 @@ export interface RootNode {
   limits?: string;
   /** Not built yet: shown only with the Planned layer. */
   planned?: boolean;
+  /** How the picture draws it, when not the usual for its row (bulb, tuber, pool). */
+  art?: 'bulb' | 'tuber' | 'pool' | 'geode';
 }
 
 export interface RootEdge {
@@ -54,6 +56,8 @@ export interface RootEdge {
   cost?: string;
   /** Traffic nobody asked for: what the leak is, in one line. */
   leak?: string;
+  /** The picture: drops a second along this root, a rough feel for how busy it is (default 1). */
+  flow?: number;
   planned?: boolean;
 }
 
@@ -188,29 +192,29 @@ export const SITES: Site[] = [
       edges: [
         {
           from: 'tab',
-          to: 'edge',
+          to: 'edge', flow: 3,
           label: 'the page, then every API call; files come back from the cache',
           wire: 'HTTPS (HTTP/2 or 3). Pages and files are cached; API calls pass through',
           cost: 'not counted here',
         },
         {
           from: 'edge',
-          to: 'next',
+          to: 'next', flow: 5,
           label: 'page renders and POSTs, plus a room check every 4 s while 2+ people are on and a heartbeat every 30 s',
           wire: 'GET /api/room every 4,000 ms; POST /api/presence every 30,000 ms. You count as here for 75 s after your last heartbeat',
           leak: 'Open tabs asking whether anything changed. The answer is almost always no.',
         },
         {
           from: 'next',
-          to: 'redis',
+          to: 'redis', flow: 4,
           label: 'about 12 commands per room check, 4 per heartbeat',
           wire: 'One HTTPS round trip per pipeline, but every command inside it is billed. A first visit runs as one Lua script, so it is counted exactly once',
           cost: `${cmd(12)} per room check`,
         },
-        { from: 'cron', to: 'redis', label: 'once a day', wire: 'A handful of commands' },
+        { from: 'cron', to: 'redis', flow: 0.1, label: 'once a day', wire: 'A handful of commands' },
         {
           from: 'public',
-          to: 'next',
+          to: 'next', flow: 0.3,
           label: 'cached; the totals are worked out inside the database, so no ids ever leave it',
           wire: 'GET, kept at the edge; a miss costs a few HyperLogLog counts (PFCOUNT), not a list of people',
         },
@@ -309,6 +313,7 @@ export const SITES: Site[] = [
           id: 'r2',
           name: 'Images and clips',
           tier: 3,
+          art: 'geode',
           tech: 'Cloudflare R2 object storage',
           runs: 'Object storage with no charge for downloads',
           cost: '$4.50 per million uploads; $0.015 per GB-month past 10 GB',
@@ -317,31 +322,31 @@ export const SITES: Site[] = [
         },
       ],
       edges: [
-        { from: 'screens', to: 'assets', label: 'the app, once', wire: 'HTTPS GET; hashed file names, so they cache for good', cost: 'free' },
+        { from: 'screens', to: 'assets', flow: 0.3, label: 'the app, once', wire: 'HTTPS GET; hashed file names, so they cache for good', cost: 'free' },
         {
           from: 'screens',
-          to: 'worker',
+          to: 'worker', flow: 1.2,
           label: 'every command (a roll, a purchase, a scene), the view after a wake, uploads',
           wire: 'HTTPS POST for commands and GET for the view: about 412 a night for 7 screens over 4 hours',
           cost: '$0.0000003 each',
         },
         {
           from: 'worker',
-          to: 'room',
+          to: 'room', flow: 1.2,
           label: 'the command, passed on; and one live connection per screen for pushes back',
           wire: "A fetch to the room's stub, then a WebSocket upgrade handed to the room. Pings are answered by Cloudflare without waking it",
           cost: '$0.00000015 a request; pushes down a socket are free',
         },
-        { from: 'worker', to: 'registry', label: 'look up a table code', wire: 'A call to one object, only on join and create' },
+        { from: 'worker', to: 'registry', flow: 0.2, label: 'look up a table code', wire: 'A call to one object, only on join and create' },
         {
           from: 'room',
-          to: 'sqlite',
+          to: 'sqlite', flow: 2.5,
           label: 'on wake: the doc row and every ledger row; on a change: the doc row and any new ledger rows',
           wire: 'About 300 wakes a night. A new table reads about 11,000 rows; at 20 nights in, about 395,000',
           cost: '$0.0004 a night in rows read, at 20 nights in',
           leak: 'Every wake re-reads the whole ledger, so old campaigns cost more than new ones. The fix: read only the newest rows.',
         },
-        { from: 'room', to: 'r2', label: 'an upload per image', wire: "PUT through the Worker's R2 binding, about 1 MB each", cost: '$0.0000045 each' },
+        { from: 'room', to: 'r2', flow: 0.2, label: 'an upload per image', wire: "PUT through the Worker's R2 binding, about 1 MB each", cost: '$0.0000045 each' },
       ],
       items: [
         { what: 'Opening the app', often: 'once per screen', uses: 'static files', each: '$0' },
@@ -373,9 +378,9 @@ export const SITES: Site[] = [
         { id: 'mtt', name: "madtown's public numbers", tier: 3, tech: 'Counts-only JSON, cached 12 hours', runs: 'madtown.today, through its edge cache', data: 'Daily totals; never per person' },
       ],
       edges: [
-        { from: 'reader', to: 'cdn', label: 'one request per page, answered from the cache', wire: 'HTTPS GET; the HTML is already built, so the first byte is the page', cost: '$0' },
-        { from: 'cdn', to: 'build', label: 'only when a page is stale', wire: 'Stale-while-revalidate: the reader gets the old page at once, and the new one is built behind it' },
-        { from: 'build', to: 'mtt', label: 'at most twice a day, however many people read', wire: 'fetch() with a 12-hour revalidate and a 5 s timeout; a failed read is tried again on the next rebuild' },
+        { from: 'reader', to: 'cdn', flow: 1, label: 'one request per page, answered from the cache', wire: 'HTTPS GET; the HTML is already built, so the first byte is the page', cost: '$0' },
+        { from: 'cdn', to: 'build', flow: 0.15, label: 'only when a page is stale', wire: 'Stale-while-revalidate: the reader gets the old page at once, and the new one is built behind it' },
+        { from: 'build', to: 'mtt', flow: 0.06, label: 'at most twice a day, however many people read', wire: 'fetch() with a 12-hour revalidate and a 5 s timeout; a failed read is tried again on the next rebuild' },
       ],
       items: [
         { what: 'Reading a page', often: 'per page', uses: 'one cached file', each: '$0' },
@@ -400,7 +405,7 @@ export const SITES: Site[] = [
         { id: 'device', name: 'Your browser', tier: 0, tech: 'Desk: records keystrokes and pauses. Reels: finds the beat, cuts, records the canvas with MediaRecorder', runs: 'Your device: Web Audio for the beat, canvas for the frames, MediaRecorder for the file', data: 'Drafts in IndexedDB on your device; your photos and clips never upload' },
         { id: 'files', name: 'The page itself', tier: 1, tech: 'Downloaded once, like any page', runs: 'The same edge cache as the rest of the site', cost: 'free' },
       ],
-      edges: [{ from: 'device', to: 'files', label: 'one download; nothing comes back', wire: 'HTTPS GET, once. No API calls, no uploads', cost: '$0' }],
+      edges: [{ from: 'device', to: 'files', flow: 0.3, label: 'one download; nothing comes back', wire: 'HTTPS GET, once. No API calls, no uploads', cost: '$0' }],
       items: [
         { what: 'Opening a tool', often: 'once', uses: 'one cached page', each: '$0' },
         { what: 'Writing, cutting, exporting', often: 'as much as you like', uses: 'your device', each: '$0' },
