@@ -46,10 +46,28 @@ export function seedFrom(text: string): number {
   return h >>> 0;
 }
 
+/**
+ * Real numbers the vines can carry (prototype, ?garden= on the home page).
+ * people: people a day; the vines grow longer with more of them and carry exactly
+ * one leaf per LEAF_PEOPLE. thirst: people a day over what the monthly cost carries
+ * (0 = plenty of water, 1 = at the limit); the leaves dry from green to straw past 0.6.
+ */
+export interface VineData {
+  people?: number;
+  thirst?: number;
+  /** called with 0..1 as the vines grow, and 1 when they are done */
+  onGrow?: (f: number) => void;
+}
+/** How many people one leaf stands for. */
+export const LEAF_PEOPLE = 1;
+/** The people a day the vines were drawn for, so today's garden looks like the old one. */
+const BASE_PEOPLE = 350;
+
 export function growVines(
   hero: HTMLElement,
   kind: 'hero' | 'band' = 'hero',
   seed?: number,
+  data: VineData = {},
 ): { stop: () => void; regrow: () => void } {
   const canvas = hero.querySelector('canvas');
   const ctx = canvas?.getContext('2d');
@@ -66,6 +84,26 @@ export function growVines(
   let visible = true;
 
   const R = seed === undefined ? Math.random : seededRandom(seed);
+
+  // counted leaves: one per LEAF_PEOPLE, spread along the vines as they grow
+  const counted = typeof data.people === 'number';
+  let leavesLeft = 0;
+  let leavesAll = 0;
+  let leafChance = 0.065;
+  let stepsDone = 0;
+  let stepsGuess = 1;
+  let guessed = true;
+  let trail: { x: number; y: number; a: number; w: number }[] = [];
+  // longer vines for more people (gently: twice the people is about 1.4 times the vine)
+  const lifeScale = counted ? Math.max(0.25, Math.min(1.7, Math.sqrt((data.people ?? 0) / BASE_PEOPLE))) : 1;
+  const thirst = Math.max(0, data.thirst ?? 0);
+  // past 0.6 of what the water carries, the leaves start to dry toward straw
+  const dry = Math.max(0, Math.min(1, (thirst - 0.6) / 0.5));
+  const mix = (a: string, b: string, t: number) => {
+    const p = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+    return `rgb(${[0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t)).join(',')})`;
+  };
+  const leafCol = () => mix(R() < 0.5 ? '#5d8c44' : '#79a852', R() < 0.5 ? '#b59a4a' : '#8a6b3a', dry * (0.6 + R() * 0.4));
 
   function leaf(x: number, y: number, len: number, a: number, col: string) {
     ctx!.save();
@@ -116,7 +154,13 @@ export function growVines(
     const thick = Math.max(2.5, Math.min(5, w * 0.004));
     agents = [];
     const seed = (x: number, y: number, a: number, life = 200 + R() * 220) =>
-      agents.push({ x, y, a, home: a, width: thick * (0.7 + R() * 0.6), life });
+      agents.push({ x, y, a, home: a, width: thick * (0.7 + R() * 0.6), life: life * lifeScale });
+    if (counted) {
+      leavesAll = leavesLeft = Math.min(3000, Math.round((data.people ?? 0) / LEAF_PEOPLE));
+      trail = [];
+      stepsDone = 0;
+      guessed = false;
+    }
     const up = -Math.PI / 2;
     const jit = (n: number) => (R() - 0.5) * n;
     if (band) {
@@ -169,6 +213,13 @@ export function growVines(
   }
 
   function step() {
+    if (!guessed) {
+      // a guess at how many steps the vines will take (branches add about half again),
+      // so the leaves spread along them instead of bunching at the start
+      guessed = true;
+      stepsGuess = Math.max(1, agents.reduce((s, g) => s + g.life, 0) * 1.5);
+      leafChance = Math.min(0.5, leavesAll / stepsGuess);
+    }
     const next: Agent[] = [];
     for (const g of agents) {
       // wander around the heading it set out on, leaning toward the pointer
@@ -206,7 +257,14 @@ export function growVines(
       g.y = ny;
       g.life--;
       g.width *= 0.9978;
-      if (R() < (faint ? 0.03 : 0.065))
+      if (counted) {
+        stepsDone++;
+        if (!faint && stepsDone % 5 === 0) trail.push({ x: g.x, y: g.y, a: g.a, w: g.width });
+        if (leavesLeft > 0 && R() < leafChance) {
+          leaf(g.x, g.y, 5 + g.width * 3.2, g.a + (R() < 0.5 ? 1 : -1) * (0.9 + R() * 0.5), faint ? '#22361d' : leafCol());
+          leavesLeft--;
+        }
+      } else if (R() < (faint ? 0.03 : 0.065))
         leaf(g.x, g.y, 5 + g.width * 3.2, g.a + (R() < 0.5 ? 1 : -1) * (0.9 + R() * 0.5), faint ? '#22361d' : R() < 0.5 ? '#5d8c44' : '#79a852');
       if (R() < 0.011 && agents.length + next.length < 40 && g.width > 1.2) {
         const a = g.a + (R() < 0.5 ? 1 : -1) * (0.5 + R() * 0.6);
@@ -217,14 +275,30 @@ export function growVines(
     agents = next;
   }
 
+  // when the vines stop with leaves still owed, hang them along the vines grown so far,
+  // so the count is always exact
+  function finish() {
+    if (!counted) return;
+    while (leavesLeft > 0 && trail.length) {
+      const t = trail[Math.floor(R() * trail.length)];
+      leaf(t.x, t.y, 5 + t.w * 3.2, t.a + (R() < 0.5 ? 1 : -1) * (0.9 + R() * 0.5), leafCol());
+      leavesLeft--;
+    }
+    data.onGrow?.(1);
+  }
   function tick() {
     for (let i = 0; i < 2 && agents.length; i++) step();
+    if (counted) data.onGrow?.(Math.min(0.99, stepsDone / stepsGuess));
     if (agents.length && visible) raf = requestAnimationFrame(tick);
-    else raf = 0;
+    else {
+      raf = 0;
+      if (!agents.length) finish();
+    }
   }
   function run() {
     if (reduceMq.matches) {
       for (let i = 0; i < 2400 && agents.length; i++) step();
+      finish();
       return;
     }
     if (!raf && agents.length && visible) raf = requestAnimationFrame(tick);
