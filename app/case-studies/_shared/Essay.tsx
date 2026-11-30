@@ -5,7 +5,7 @@ import { pieces, pieceUrl, SERIES_NAME } from './series';
 import { VineBand } from '@/overgrowth/VineBand';
 import { IdleVines } from '@/overgrowth/IdleVines';
 import { ogImage } from '@/og/image';
-import { authorRef, ldJson, SITE } from '@/identity';
+import { AUTHOR, authorRef, ldJson, SITE } from '@/identity';
 import { allPosts, isLive, postUrl } from '../../notes/_parts/posts';
 
 /** Metadata for one piece of the series, with its own Open Graph card. */
@@ -66,7 +66,7 @@ export function Essay({
         </p>
         <header className="cs-head">
           <p className="cs-kicker">
-            {SERIES_NAME} · {i + 1} of {pieces.length}
+            {SERIES_NAME} · {i + 1} of {pieces.length} · by {AUTHOR}
           </p>
           <h1>{p.title}</h1>
           <p className="cs-dek">{dek}</p>

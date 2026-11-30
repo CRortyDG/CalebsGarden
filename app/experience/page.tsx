@@ -10,7 +10,7 @@ import { ldJson, person, SITE, WEBSITE_ID } from '@/identity';
 export const revalidate = 3600; // the links to notes appear once those notes are out
 
 const description =
-  'Caleb’s experience: infrastructure at a banking startup, sole developer for a statewide radio network’s 25 Next.js apps, hosting for 150+ client sites, rooftop radios for an ISP. Plus the receipts from the two apps he runs: tests, CI, a written threat model, deploys, backups and real incidents.';
+  'Caleb Rortvedt’s experience: infrastructure at a banking startup, sole developer for a statewide radio network’s 25 Next.js apps, hosting for 150+ client sites, rooftop radios for an ISP. Plus the receipts from the two apps he runs: tests, CI, a written threat model, deploys, backups and real incidents.';
 
 export const metadata: Metadata = {
   title: 'Experience',

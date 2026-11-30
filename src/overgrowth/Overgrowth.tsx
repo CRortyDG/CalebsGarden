@@ -213,7 +213,7 @@ export function Overgrowth({ projects, usage, notes = [] }: { projects: Project[
             </section>
           )}
           <p>
-            © {new Date().getFullYear()} Caleb · {site.name}
+            © {new Date().getFullYear()} Caleb Rortvedt · {site.name}
           </p>
         </footer>
       </div>

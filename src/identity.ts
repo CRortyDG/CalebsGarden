@@ -18,6 +18,7 @@ export const person = {
   '@id': PERSON_ID,
   name: AUTHOR,
   givenName: 'Caleb',
+  familyName: 'Rortvedt',
   url: `${SITE}/experience`,
   email: site.links.find((l) => l.href.startsWith('mailto:'))?.href.replace(/^mailto:/, ''),
   jobTitle: experience[0]?.role,

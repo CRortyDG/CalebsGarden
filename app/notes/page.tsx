@@ -8,7 +8,7 @@ import { authorRef, ldJson, SITE, WEBSITE_ID } from '@/identity';
 
 export const revalidate = 3600; // hourly, so a scheduled note appears within the hour of its day
 
-const description = 'Dated notes from Caleb: ideas not built yet, opinions, and things being worked out. The finished write-ups are the case studies.';
+const description = 'Dated notes from Caleb Rortvedt: ideas not built yet, opinions, and things being worked out. The finished write-ups are the case studies.';
 
 export const metadata: Metadata = {
   title: 'Notes',

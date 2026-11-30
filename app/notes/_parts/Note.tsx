@@ -7,7 +7,7 @@ import { VineBand } from '@/overgrowth/VineBand';
 import { IdleVines } from '@/overgrowth/IdleVines';
 import { ogImage } from '@/og/image';
 import { HumanTag } from '@/typing/WatchMeWrite';
-import { authorRef, ldJson, SITE } from '@/identity';
+import { AUTHOR, authorRef, ldJson, SITE } from '@/identity';
 
 export function noteMetadata(slug: string): Metadata {
   const p = allPosts.find((x) => x.slug === slug)!;
@@ -62,7 +62,7 @@ export function Note({
         </p>
         <header className="cs-head">
           <p className="cs-kicker">
-            {isDue(p) ? '' : 'Scheduled for '}<time dateTime={p.date}>{formatDate(p.date)}</time> · {label}
+            {isDue(p) ? '' : 'Scheduled for '}<time dateTime={p.date}>{formatDate(p.date)}</time> · {label} · by {AUTHOR}
             {recording && (
               <>
                 {' · '}
