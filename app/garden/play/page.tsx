@@ -3,14 +3,15 @@ import Link from 'next/link';
 import '../../case-studies/_shared/case-study.css';
 import { MADTOWN_EVENTS } from '@/madtown-events';
 import { getMadtownTimeline } from '@/madtown-timeline';
-import { GardenGame, LEAF, type GameDay } from '@/garden-game/GardenGame';
+import { LEAF, type GameDay } from '@/garden-game/GardenGame';
+import { Levels } from '@/garden-game/Levels';
 import { withExamples } from '@/garden-game/sim';
 import { CALLS_PER_VISIT, WORKER_REQUESTS_PER_VISIT } from '@/garden-game/economy';
 
 export const revalidate = 900; // like /madtown: the timeline fetch itself is kept for 12 hours
 
 const description =
-  'A small game on madtown.today’s real visitor numbers: every leaf is people who visited, and every drop of water is what the site costs. Pick how to pay for it, dig the fixes I’ve planned, and keep the garden green for as little as you can.';
+  'Five short levels on what it costs to keep a website up, from one visitor to millions, on madtown.today’s real numbers. Then run the whole garden yourself.';
 
 export const metadata: Metadata = {
   title: 'Keep it green',
@@ -36,11 +37,11 @@ export default async function GardenPlayPage() {
       <header className="cs-head">
         <p className="cs-kicker">A small game</p>
         <h1>Keep it green</h1>
-        <p className="cs-dek">Run my sites yourself, on madtown.today&apos;s real visitors, and try to serve everyone for less than I do.</p>
+        <p className="cs-dek">What does it actually cost to keep a website up? Five short levels, from one visitor to millions, on madtown.today&apos;s real numbers.</p>
       </header>
 
       {days.length > 7 ? (
-        <GardenGame days={days} />
+        <Levels days={days} />
       ) : (
         <p>madtown.today&apos;s numbers couldn&apos;t be read just now. The garden tries again every 15 minutes.</p>
       )}
@@ -52,7 +53,7 @@ export default async function GardenPlayPage() {
         </summary>
       <p>
         The visitors are real: madtown.today&apos;s daily counts, the same ones behind <Link href="/madtown">day by day</Link>. A visitor is one browser on one
-        Madison day, and on madtown a leaf is {LEAF} of them (the smaller pots use smaller leaves, and each pot says how many). After the real months you can grow it: four made-up months at 10, 100, 1,000 and 10,000 times the last four weeks, up to a few million people a day. They say they're made up; the prices and limits are real.
+        Madison day, and on madtown a leaf is {LEAF} of them (the smaller pots use smaller leaves, and each pot says how many). In level 5, after the real months, it grows: four made-up months at 10, 100, 1,000 and 10,000 times the last four weeks, up to a few million people a day. They say they're made up; the prices and limits are real.
       </p>
       <p>
         Dungeon Garden and calebs.garden don&apos;t publish counts, so they play an example: ten tables of six playing one night a week each, and a few dozen
@@ -61,7 +62,7 @@ export default async function GardenPlayPage() {
       </p>
       <p>
         madtown&apos;s water is the database. Today one visitor-day costs madtown about {CALLS_PER_VISIT.toLocaleString('en-US')} database calls, mostly open tabs asking
-        whether anything changed. The can, tap and barrel are Upstash&apos;s free tier, pay-as-you-go price and the $15 fixed plan I&apos;m on, and the
+        whether anything changed. Levels 1 and 4 draw each ask as about 7 database calls; that split is my estimate, the 6,500 a day is measured. The can, tap and barrel are Upstash&apos;s free tier, pay-as-you-go price and the $15 fixed plan I&apos;m on, and the
         barrel&apos;s limit is the one I measured on it. The greenhouse is Vercel, priced from one real billing cycle: a $20 minimum, plus logging, functions and
         builds that grow with traffic.
       </p>

@@ -118,6 +118,8 @@ export interface Sim {
   // Dungeon Garden, this month, and its images, which pile up
   dg: DgMonth;
   dgImagesGb: number;
+  /** Dollars owed for a change made part-way through a month, paid with the next day. */
+  owed: number;
 }
 
 export const ALL_ON: Enabled = { madtown: true, dg: true, cg: true };
@@ -139,6 +141,7 @@ export const newSim = (enabled: Enabled = ALL_ON): Sim => ({
   tapVisits: 0,
   dg: ZERO_DG,
   dgImagesGb: 0,
+  owed: 0,
 });
 
 const monthName = (key: string) => new Date(`${key}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
@@ -209,7 +212,7 @@ export function playDay(s: Sim, days: GameDay[], months: Month[], i: number): Si
   // ---- madtown.today
   if (s.enabled.madtown) {
     const v = day.madtown;
-    let waterUsd = 0;
+    let waterUsd = s.owed;
     let greenhouseUsd = 0;
     if (fresh && !built.rooms) {
       const w = water(pick.water);
@@ -341,7 +344,34 @@ export function playDay(s: Sim, days: GameDay[], months: Month[], i: number): Si
     tapVisits,
     dg,
     dgImagesGb,
+    owed: s.enabled.madtown ? 0 : s.owed,
   };
+}
+
+/** The month a day falls in. */
+export const monthOf = (months: Month[], i: number) => months.findIndex((m) => i >= m.from && i < m.to);
+
+/**
+ * Change this month's plan part-way through, from tomorrow. Another water keeps what's been
+ * drunk: a bigger barrel costs the difference in price, the tap costs nothing up front.
+ * Dungeon Garden onto Workers Paid pays its $5 with the next day.
+ */
+export function changePick(s: Sim, months: Month[], change: Partial<Pick>): Sim {
+  const i = s.played.length;
+  const m = monthOf(months, i);
+  if (m < 0 || !s.picks[m]) return s;
+  const old = s.picks[m];
+  const next = { ...old, ...change };
+  let { waterLeft, owed } = s;
+  if (change.water && change.water !== old.water && !s.built.rooms) {
+    const was = water(old.water);
+    const now = water(change.water);
+    let used = 0;
+    for (let k = months[m].from; k < i; k++) used += s.played[k].pots.madtown?.green ?? 0;
+    waterLeft = now.holds - used;
+    owed += Math.max(0, now.flat - was.flat);
+  }
+  return { ...s, picks: s.picks.map((p, k) => (k === m ? next : p)), waterLeft, owed };
 }
 
 export interface Totals {
