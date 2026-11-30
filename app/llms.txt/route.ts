@@ -9,6 +9,7 @@ const SITE = 'https://calebs.garden';
 /** llms.txt (llmstxt.org): a plain map of the site for language models and other readers. */
 export function GET() {
   const live = projects.filter((p) => p.type === 'project' && p.href);
+  const pots = projects.flatMap((p) => p.pots ?? []);
   const text = `# calebs.garden
 
 > Caleb Rortvedt builds free or nearly free software sized to its community: tools for one city or one group of people, without accounts, cheap enough to give away. This site holds the projects, the case studies on how they're built, and dated notes.
@@ -16,6 +17,12 @@ export function GET() {
 ## Projects
 
 ${live.map((p) => `- [${p.name}](${p.href}): ${p.about || p.blurb}`).join('\n')}
+
+## Pots
+
+Smaller sites of their own, newer than the projects above.
+
+${pots.map((p) => `- [${p.name}](${p.href}): ${p.what}${(p.inside ?? []).map((t) => ` Inside it: [${t.name}](${t.href}), ${t.what.charAt(0).toLowerCase()}${t.what.slice(1)}`).join('')}`).join('\n')}
 
 ## Experience
 

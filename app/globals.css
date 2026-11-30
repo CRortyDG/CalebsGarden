@@ -394,6 +394,27 @@ button {
   line-height: 1.45;
   color: var(--sheet-muted);
 }
+.sheet-pot-name {
+  white-space: nowrap;
+}
+.sheet-pot-host {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 0.8rem;
+  color: var(--sheet-muted);
+}
+.sheet-pot-inside {
+  margin: 10px 0 0 14px;
+  padding: 0 0 0 12px;
+  list-style: none;
+  border-left: 1px solid var(--sheet-line);
+}
+.sheet-pot-inside li {
+  padding: 4px 0;
+}
+.sheet-pot-inside a {
+  font-size: 0.95rem;
+}
 .project-list .seed {
   font: 400 0.9rem var(--body);
   color: var(--sheet-fg);
