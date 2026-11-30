@@ -40,11 +40,11 @@ export interface Project {
   year?: number;
   /** Small free tools growing here, each a page on this site. Shown as a list in the card. */
   seeds?: Seed[];
-  /** Smaller sites of their own, each with its own little server. Shown as a list in the card. */
+  /** Newer sites of their own, each with its own little server. Shown as a list in the card. */
   pots?: Pot[];
 }
 
-/** A small site of its own: smaller than a project, bigger than a seedling. */
+/** A newer site of its own, listed in the Just planted card. */
 export interface Pot {
   name: string;
   what: string;
@@ -157,10 +157,10 @@ export const projects: Project[] = [
   },
   {
     id: 'pots',
-    name: 'Pots',
-    blurb: 'small sites, just planted',
+    name: 'Just planted',
+    blurb: 'new pots, still small',
     about:
-      'Smaller sites than the two above, each with its own little server and its own bill. Free, no accounts, and new, so expect them to change.',
+      'Newer pots, each with its own little server and its own bill. Free, no accounts, and still finding their shape, so expect them to change.',
     pots: [
       {
         name: 'Guestbook Garden',

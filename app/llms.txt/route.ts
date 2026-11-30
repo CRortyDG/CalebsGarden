@@ -18,9 +18,9 @@ export function GET() {
 
 ${live.map((p) => `- [${p.name}](${p.href}): ${p.about || p.blurb}`).join('\n')}
 
-## Pots
+## Just planted
 
-Smaller sites of their own, newer than the projects above.
+Newer sites, each with its own small server.
 
 ${pots.map((p) => `- [${p.name}](${p.href}): ${p.what}${(p.inside ?? []).map((t) => ` Inside it: [${t.name}](${t.href}), ${t.what.charAt(0).toLowerCase()}${t.what.slice(1)}`).join('')}`).join('\n')}
 

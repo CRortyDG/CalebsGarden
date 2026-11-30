@@ -1,6 +1,6 @@
 import type { Pot } from '@/projects';
 
-/** The small sites in the Pots card: each name opens the live site, tools inside it sit underneath. */
+/** The sites in the Just planted card: each name opens the live site, tools inside it sit underneath. */
 export function PotList({ pots }: { pots: Pot[] }) {
   return (
     <ul className="sheet-seeds" aria-label="Sites">
