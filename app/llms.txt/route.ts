@@ -1,6 +1,6 @@
 import { pieces, pieceUrl, SERIES_NAME } from '../case-studies/_shared/series';
 import { livePosts, postUrl } from '../notes/_parts/posts';
-import { projects } from '@/projects';
+import { projects, site } from '@/projects';
 
 export const revalidate = 3600; // hourly, so a scheduled note appears within the hour of its day
 
@@ -11,7 +11,7 @@ export function GET() {
   const live = projects.filter((p) => p.type === 'project' && p.href);
   const text = `# calebs.garden
 
-> Caleb builds free or nearly free software sized to its community: tools for one city or one group of people, without accounts, cheap enough to give away. This site holds the projects, the case studies on how they're built, and dated notes.
+> Caleb Rortvedt builds free or nearly free software sized to its community: tools for one city or one group of people, without accounts, cheap enough to give away. This site holds the projects, the case studies on how they're built, and dated notes.
 
 ## Projects
 
@@ -19,7 +19,7 @@ ${live.map((p) => `- [${p.name}](${p.href}): ${p.about || p.blurb}`).join('\n')}
 
 ## Experience
 
-- [Experience](${SITE}/experience): Caleb's jobs (infrastructure engineer at N3XT; sole developer at Civic Media; hosting and full-stack at Design.Garden; ISP field and data center work at 5NINES), what he owned at each, and the tests, CI, security audit, deploys, backups and incidents behind his own apps. He loves full-stack product work; contact hello@calebs.garden.
+- [Experience](${SITE}/experience): Caleb Rortvedt's jobs (infrastructure engineer at N3XT; sole developer at Civic Media; hosting and full-stack at Design.Garden; ISP field and data center work at 5NINES), what he owned at each, and the tests, CI, security audit, deploys, backups and incidents behind his own apps. He loves full-stack product work; contact hello@calebs.garden.
 
 ## Case studies: ${SERIES_NAME}
 
@@ -31,7 +31,9 @@ ${livePosts().map((p) => `- [${p.title}](${SITE}${postUrl(p.slug)}) (${p.date}):
 
 ## Optional
 
+- [Everything in full](${SITE}/llms-full.txt): every case study and note as plain text in one file.
 - [Notes RSS feed](${SITE}/notes/feed.xml)
+- [Code on GitHub](${site.github})
 `;
   return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }

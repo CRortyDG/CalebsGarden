@@ -23,7 +23,7 @@ export function GET() {
   <channel>
     <title>Notes · calebs.garden</title>
     <link>${SITE}/notes</link>
-    <description>Dated notes from Caleb: ideas, opinions and maths in progress.</description>
+    <description>Dated notes from Caleb Rortvedt: ideas, opinions and maths in progress.</description>
     <language>en-us</language>
 ${items}
   </channel>

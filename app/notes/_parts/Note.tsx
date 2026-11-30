@@ -7,8 +7,7 @@ import { VineBand } from '@/overgrowth/VineBand';
 import { IdleVines } from '@/overgrowth/IdleVines';
 import { ogImage } from '@/og/image';
 import { HumanTag } from '@/typing/WatchMeWrite';
-
-const SITE = 'https://calebs.garden';
+import { AUTHOR, authorRef, ldJson, SITE } from '@/identity';
 
 export function noteMetadata(slug: string): Metadata {
   const p = allPosts.find((x) => x.slug === slug)!;
@@ -45,21 +44,25 @@ export function Note({
     headline: p.title,
     description: p.summary,
     datePublished: p.date,
-    author: { '@type': 'Person', name: 'Caleb', url: SITE },
+    dateModified: p.date,
+    image: `${SITE}${ogImage(`notes/${slug}`)}`,
+    author: authorRef,
+    publisher: authorRef,
+    isAccessibleForFree: true,
     isPartOf: { '@type': 'Blog', name: 'Notes', url: `${SITE}/notes` },
     mainEntityOfPage: `${SITE}${postUrl(slug)}`,
   };
   return (
     <main className="cs cs-essay">
       <IdleVines />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(jsonLd) }} />
       <VineBand>
         <p className="back">
           <Link href="/notes">← Notes</Link>
         </p>
         <header className="cs-head">
           <p className="cs-kicker">
-            {isDue(p) ? '' : 'Scheduled for '}<time dateTime={p.date}>{formatDate(p.date)}</time> · {label}
+            {isDue(p) ? '' : 'Scheduled for '}<time dateTime={p.date}>{formatDate(p.date)}</time> · {label} · by {AUTHOR}
             {recording && (
               <>
                 {' · '}

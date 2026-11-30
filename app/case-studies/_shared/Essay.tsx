@@ -5,8 +5,8 @@ import { pieces, pieceUrl, SERIES_NAME } from './series';
 import { VineBand } from '@/overgrowth/VineBand';
 import { IdleVines } from '@/overgrowth/IdleVines';
 import { ogImage } from '@/og/image';
-
-const SITE = 'https://calebs.garden';
+import { AUTHOR, authorRef, ldJson, SITE } from '@/identity';
+import { allPosts, isLive, postUrl } from '../../notes/_parts/posts';
 
 /** Metadata for one piece of the series, with its own Open Graph card. */
 export function essayMetadata(slug: string, description: string, image = ogImage(`case-studies/${slug}`)): Metadata {
@@ -16,7 +16,7 @@ export function essayMetadata(slug: string, description: string, image = ogImage
     title: p.title,
     description,
     alternates: { canonical: url },
-    openGraph: { type: 'article', title: p.title, description, url, images: [{ url: image, width: 1200, height: 630, alt: p.title }] },
+    openGraph: { type: 'article', title: p.title, description, url, publishedTime: p.date, modifiedTime: p.updated ?? p.date, images: [{ url: image, width: 1200, height: 630, alt: p.title }] },
     twitter: { card: 'summary_large_image', title: p.title, description, images: [image] },
   };
 }
@@ -45,22 +45,28 @@ export function Essay({
     '@type': 'Article',
     headline: p.title,
     description: dek,
-    author: { '@type': 'Person', name: 'Caleb', url: SITE },
+    datePublished: p.date,
+    dateModified: p.updated ?? p.date,
+    image: `${SITE}${ogImage(`case-studies/${slug}`)}`,
+    author: authorRef,
+    publisher: authorRef,
+    isAccessibleForFree: true,
     isPartOf: { '@type': 'CreativeWorkSeries', name: SERIES_NAME, url: `${SITE}/case-studies` },
     about: about.map((a) => ({ '@type': 'SoftwareApplication', name: a.name, url: a.url })),
     mainEntityOfPage: `${SITE}${pieceUrl(slug)}`,
   };
+  const notes = p.notes.map((n) => allPosts.find((x) => x.slug === n)).filter((x) => x && isLive(x)) as typeof allPosts;
   return (
     <main className="cs cs-essay">
       <IdleVines />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(jsonLd) }} />
       <VineBand>
         <p className="back">
           <Link href="/case-studies">← {SERIES_NAME}</Link>
         </p>
         <header className="cs-head">
           <p className="cs-kicker">
-            {SERIES_NAME} · {i + 1} of {pieces.length}
+            {SERIES_NAME} · {i + 1} of {pieces.length} · by {AUTHOR}
           </p>
           <h1>{p.title}</h1>
           <p className="cs-dek">{dek}</p>
@@ -71,6 +77,19 @@ export function Essay({
         {inShort}
       </aside>
       <article className="cs-prose">{children}</article>
+      {notes.length > 0 && (
+        <nav className="cs-series" aria-label="Notes behind this">
+          <h2>Notes behind this</h2>
+          <ol>
+            {notes.map((x) => (
+              <li key={x.slug}>
+                <Link href={postUrl(x.slug)}>{x.title}</Link>
+                <span>{x.summary}</span>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )}
       <nav className="cs-series" aria-label={`More from ${SERIES_NAME}`}>
         <h2>{SERIES_NAME}</h2>
         <ol>

@@ -56,7 +56,7 @@ export const site = {
   headline: 'I build free software and give it away.',
   /** The line under it. */
   intro:
-    "I'm Caleb. I make small, free software that people actually want to use, like a daily homepage for Madison and a companion for D&D night. No ads, no paywalls.",
+    "I'm Caleb Rortvedt. I make small, free software that people actually want to use, like a daily homepage for Madison and a companion for D&D night. No ads, no paywalls.",
   /** A few sentences about you. Not shown anywhere yet. */
   about: '',
   /** Ways to reach you, shown among the roots in the footer and on /experience. */
@@ -82,6 +82,11 @@ export const site = {
     "The work I love most is full-stack product work: making something people use, from the screen down to the servers. It's why I made madtown.today and Dungeon Garden. If you're making something like that, say hello.",
   /** Public code. */
   github: 'https://github.com/CRortyDG',
+  /**
+   * Your name as authors are credited across the site (articles, /experience, llms.txt).
+   * Search engines and AI tools use it to tell which Caleb wrote all of this.
+   */
+  authorName: 'Caleb Rortvedt',
 };
 
 export const projects: Project[] = [
