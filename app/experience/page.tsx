@@ -5,6 +5,7 @@ import './experience.css';
 import { allPosts, isLive, postUrl } from '../notes/_parts/posts';
 import { experience, site, testimonials } from '@/projects';
 import { ogImage } from '@/og/image';
+import { ldJson, person, SITE, WEBSITE_ID } from '@/identity';
 
 export const revalidate = 3600; // the links to notes appear once those notes are out
 
@@ -28,10 +29,24 @@ function NoteLink({ slug, children }: { slug: string; children: React.ReactNode 
   return p && isLive(p) ? <Link href={postUrl(slug)}>{children}</Link> : <>{children}</>;
 }
 
+/** The jobs on this page as schema.org data, so a reader can tie the notes to this history. */
+const profileLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ProfilePage',
+  url: `${SITE}/experience`,
+  isPartOf: { '@id': WEBSITE_ID },
+  mainEntity: {
+    ...person,
+    worksFor: experience[0] ? { '@type': 'Organization', name: experience[0].org } : undefined,
+    hasOccupation: experience.map((j) => ({ '@type': 'Occupation', name: j.role, description: `${j.org}, ${j.dates}. ${j.scope}` })),
+  },
+};
+
 export default function Experience() {
   const contact = site.links;
   return (
     <main className="cs cs-essay xp">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(profileLd) }} />
       <p className="back">
         <Link href="/">← calebs.garden</Link>
       </p>

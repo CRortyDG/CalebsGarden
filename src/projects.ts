@@ -82,6 +82,11 @@ export const site = {
     "The work I love most is full-stack product work: making something people use, from the screen down to the servers. It's why I made madtown.today and Dungeon Garden. If you're making something like that, say hello.",
   /** Public code. */
   github: 'https://github.com/CRortyDG',
+  /**
+   * Your name as authors are credited across the site (articles, /experience, llms.txt).
+   * Search engines and AI tools use it to tell which Caleb wrote all of this.
+   */
+  authorName: 'Caleb',
 };
 
 export const projects: Project[] = [

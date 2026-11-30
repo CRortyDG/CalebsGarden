@@ -4,6 +4,7 @@ import '../case-studies/_shared/case-study.css';
 import { formatDate, livePosts, postUrl } from './_parts/posts';
 import { VineBand } from '@/overgrowth/VineBand';
 import { ogImage } from '@/og/image';
+import { authorRef, ldJson, SITE, WEBSITE_ID } from '@/identity';
 
 export const revalidate = 3600; // hourly, so a scheduled note appears within the hour of its day
 
@@ -18,8 +19,19 @@ export const metadata: Metadata = {
 };
 
 export default function Notes() {
+  const blogLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Blog',
+    name: 'Notes',
+    url: `${SITE}/notes`,
+    description,
+    author: authorRef,
+    isPartOf: { '@id': WEBSITE_ID },
+    blogPost: livePosts().map((p) => ({ '@type': 'BlogPosting', headline: p.title, url: `${SITE}${postUrl(p.slug)}`, datePublished: p.date })),
+  };
   return (
     <main className="cs cs-essay">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(blogLd) }} />
       <VineBand>
         <p className="back">
           <Link href="/">← calebs.garden</Link>

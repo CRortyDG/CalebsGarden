@@ -15,8 +15,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE}/garden/play` },
     { url: `${SITE}/reels` },
     { url: `${SITE}/case-studies` },
-    ...pieces.map((p) => ({ url: `${SITE}${pieceUrl(p.slug)}` })),
-    { url: `${SITE}/notes` },
+    ...pieces.map((p) => ({ url: `${SITE}${pieceUrl(p.slug)}`, lastModified: p.updated ?? p.date })),
+    { url: `${SITE}/notes`, lastModified: livePosts()[0]?.date },
     ...livePosts().map((p) => ({ url: `${SITE}${postUrl(p.slug)}`, lastModified: p.date })),
   ];
 }

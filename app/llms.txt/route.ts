@@ -1,6 +1,6 @@
 import { pieces, pieceUrl, SERIES_NAME } from '../case-studies/_shared/series';
 import { livePosts, postUrl } from '../notes/_parts/posts';
-import { projects } from '@/projects';
+import { projects, site } from '@/projects';
 
 export const revalidate = 3600; // hourly, so a scheduled note appears within the hour of its day
 
@@ -31,7 +31,9 @@ ${livePosts().map((p) => `- [${p.title}](${SITE}${postUrl(p.slug)}) (${p.date}):
 
 ## Optional
 
+- [Everything in full](${SITE}/llms-full.txt): every case study and note as plain text in one file.
 - [Notes RSS feed](${SITE}/notes/feed.xml)
+- [Code on GitHub](${site.github})
 `;
   return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }
