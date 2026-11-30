@@ -1317,6 +1317,7 @@ function End(props: {
               would start charging for bandwidth; the game doesn&apos;t count that.
             </p>
           )}
+          <SplitBill played={props.played} days={days} months={months} you={you} mine={mine} plan={plan} />
           <p>
             That&apos;s the point of the garden: not the biggest plant, but the most people served for the least water.{' '}
             <a href="/notes/what-madtown-today-actually-costs">Read the madtown plan</a>.
@@ -1328,6 +1329,97 @@ function End(props: {
           </div>
         </>
       )}
+    </section>
+  );
+}
+
+const CHIP_IN = [1, 3, 5];
+/** 1 in 10 up to 1 in 100,000, on a log slider. */
+const oneIn = (v: number) => Math.round(10 ** (1 + (v / 100) * 4));
+
+/**
+ * The finale: the biggest bill is too much for one person, but it is tiny split across everyone it serves.
+ * Uses people a day, not a month's visits, so someone who comes back every day still counts once.
+ */
+function SplitBill(props: { played: Played[]; days: GameDay[]; months: Month[]; you: Totals; mine: Totals; plan: Totals }) {
+  const { played, days, months, you, mine, plan } = props;
+  const [amount, setAmount] = useState(3);
+  const [v, setV] = useState(50);
+  const worst = months
+    .map((m) => ({ m, t: totalsOf(played, days, m.from, m.to) }))
+    .reduce((a, b) => (b.t.usd > a.t.usd ? b : a));
+  const bill = worst.t.usd;
+  const daily = worst.t.people / (worst.m.to - worst.m.from);
+  if (bill < 1 || daily < 1) return null;
+  const need = Math.ceil(bill / amount);
+  const rate = oneIn(v);
+  const backers = Math.floor(daily / rate);
+  const raised = backers * amount;
+  const covered = raised / bill;
+  const n = months.length;
+  const avgYou = you.usd / n;
+  const avgMine = mine.usd / n;
+  const avgPlan = plan.usd / n;
+  const each = bill / daily;
+  const eachText = each < 0.001 ? 'less than a tenth of a cent' : each < 0.01 ? `${+(each * 100).toFixed(2)}¢` : money(each);
+  const needOf = (usd: number) => Math.ceil(usd / amount);
+  return (
+    <section className="gg-split" aria-labelledby="gg-split-title">
+      <h3 className="gg-sub" id="gg-split-title">
+        Who pays?
+      </h3>
+      <p className="gg-split-big">
+        Your biggest month cost <b>{money(bill)}</b>. That&apos;s too much for one person to carry. But {big(daily)} people came on a normal day that month, and
+        split across them it&apos;s <b>{eachText}</b> each.
+      </p>
+      <p>
+        So it only takes a few. At{' '}
+        <span className="gg-split-amounts" role="group" aria-label="Each person chips in">
+          {CHIP_IN.map((a) => (
+            <button key={a} type="button" className={`gg-split-amount${a === amount ? ' is-on' : ''}`} aria-pressed={a === amount} onClick={() => setAmount(a)}>
+              ${a}
+            </button>
+          ))}
+        </span>{' '}
+        a month each, the bill needs <b>{fmt(need)}</b> people
+        {need >= daily ? ', more than came, so this size needs bigger gifts or a smaller bill.' : <>, which is 1 in {fmt(daily / need)} of a day&apos;s visitors.</>}
+      </p>
+      <label className="gg-split-rate">
+        <span>
+          If 1 in <b>{fmt(rate)}</b> chips in
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={v}
+          className="gl-range"
+          aria-valuetext={`1 in ${fmt(rate)}`}
+          onChange={(e) => setV(+e.target.value)}
+        />
+      </label>
+      <div className="gg-split-bar" aria-hidden="true">
+        <span className={covered >= 1 ? 'is-full' : ''} style={{ width: `${Math.min(100, covered * 100)}%` }} />
+      </div>
+      <p className="gg-split-out" role="status">
+        {fmt(backers)} people, {money(raised)} a month:{' '}
+        {covered >= 1 ? <b>the bill is paid{covered >= 2 ? `, ${fmt(covered)} times over` : ''}.</b> : <b>{Math.floor(covered * 100)}% of the bill.</b>}
+      </p>
+      {avgMine > avgYou * 1.2 ? (
+        <p>
+          Your digs matter here too. With no digs the average month is {money(avgMine)} and needs {fmt(needOf(avgMine))} people at ${amount}; yours is{' '}
+          {money(avgYou)} and needs {fmt(needOf(avgYou))}. A cheaper garden asks less of fewer people.
+        </p>
+      ) : avgYou > avgPlan * 1.2 ? (
+        <p>
+          This is where the digs pay off. Your average month is {money(avgYou)} and needs {fmt(needOf(avgYou))} people at ${amount}. With every dig it&apos;s{' '}
+          {money(avgPlan)} and needs {fmt(needOf(avgPlan))}. A cheaper garden asks less of fewer people.
+        </p>
+      ) : null}
+      <p className="gg-span">
+        This part is my theory, not a measurement: if a site serves enough people and the bill is out in the open, a small share will chip in. That&apos;s why the
+        plan is to show madtown&apos;s real bill in public.
+      </p>
     </section>
   );
 }

@@ -1690,3 +1690,74 @@ ul.gg-ahead li em {
     padding: 6px 4px;
   }
 }
+
+/* Finale: who pays for the biggest month */
+.gg-split {
+  margin: 22px 0 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--gg-leaf);
+  border-radius: 14px;
+  background: rgba(121, 168, 82, 0.08);
+}
+.gg-split .gg-sub {
+  margin-top: 0;
+}
+.gg-split-big {
+  font: 600 1.12rem/1.45 var(--display);
+  color: var(--gg-text);
+}
+.gg-split-amounts {
+  display: inline-flex;
+  gap: 4px;
+  vertical-align: baseline;
+}
+.gg-split-amount {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 2px 10px;
+  border: 1px solid var(--gg-line);
+  border-radius: 999px;
+  background: var(--gg-sky);
+  color: var(--gg-soft);
+  font: 700 0.95rem var(--display);
+  cursor: pointer;
+}
+.gg-split-amount.is-on {
+  border-color: var(--gg-leaf);
+  background: var(--gg-leaf);
+  color: var(--gg-sky);
+}
+.gg-split-rate {
+  display: block;
+  margin: 12px 0 0;
+  font: 400 0.82rem var(--mono);
+  color: var(--gg-soft);
+}
+.gg-split-rate b {
+  font: 700 1.2rem var(--display);
+  color: var(--gg-text);
+}
+.gg-split-bar {
+  height: 12px;
+  border: 1px solid var(--gg-line);
+  border-radius: 999px;
+  background: var(--gg-sky);
+  overflow: hidden;
+}
+.gg-split-bar span {
+  display: block;
+  height: 100%;
+  background: var(--gg-bud);
+  transition: width 0.3s;
+}
+.gg-split-bar span.is-full {
+  background: var(--gg-leaf);
+}
+.gg-split-out {
+  margin-top: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gg-split-bar span {
+    transition: none;
+  }
+}
