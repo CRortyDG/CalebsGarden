@@ -144,7 +144,16 @@
   border-radius: 0 100% 0 100%;
   background: var(--gg-leaf);
 }
-.gg-key > .gg-leaf:first-child {
+/* each swatch stays with its words when the key wraps on a phone */
+.gg-key-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-right: 10px;
+}
+.gg-key-item > .gg-leaf,
+.gg-key-item > .gg-bud {
+  flex: none;
   margin-left: 0;
 }
 .gg-leaf.is-dry {
@@ -1041,8 +1050,9 @@ ul.gg-ahead li em {
     padding: 14px;
   }
   /* on a phone each option is one row: name and price on the left, what it would do on the right */
+  /* the name keeps its line (no "Watering / can"); the outcome on the right wraps instead */
   .gg-option {
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto max-content minmax(0, 1fr);
     padding: 9px 11px;
   }
   .gg-option .gg-outcome {
@@ -1050,6 +1060,8 @@ ul.gg-ahead li em {
     grid-row: 1 / span 2;
     flex-direction: column;
     align-items: flex-end;
+    min-width: 0;
+    text-wrap: balance;
     gap: 0;
     margin: 0;
     padding: 0;
@@ -1061,6 +1073,11 @@ ul.gg-ahead li em {
   }
   .gg-dig-list {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* a long "coming this month" line wraps as a tidy two-line tag, not a stretched pill */
+  ul.gg-ahead li {
+    border-radius: 10px;
+    text-wrap: balance;
   }
 }
 .gg-how {

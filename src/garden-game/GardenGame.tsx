@@ -602,9 +602,15 @@ export function GardenGame({ days: realDays }: { days: GameDay[] }) {
       </div>
 
       <p className="gg-key">
-        <span className="gg-leaf" aria-hidden="true" /> a plant is one day, a leaf is people (how many is on each pot)
-        <span className="gg-leaf is-dry" aria-hidden="true" /> a brown leaf is people the site couldn&apos;t serve
-        <span className="gg-bud" aria-hidden="true" /> something happened
+        <span className="gg-key-item">
+          <span className="gg-leaf" aria-hidden="true" /> a plant is one day, a leaf is people (how many is on each pot)
+        </span>
+        <span className="gg-key-item">
+          <span className="gg-leaf is-dry" aria-hidden="true" /> a brown leaf is people the site couldn&apos;t serve
+        </span>
+        <span className="gg-key-item">
+          <span className="gg-bud" aria-hidden="true" /> something happened
+        </span>
       </p>
 
       {!over && done > 0 && (

@@ -492,7 +492,9 @@ function AtOnce({ done, onDone, onNext }: LevelProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [broke.small, broke.big]);
 
-  const W = 600;
+  const narrow = useNarrow();
+  // a narrower drawing on phones, so the axis and limit words stay readable
+  const W = narrow ? 360 : 600;
   const H = 190;
   const top = Math.max(ceiling * 1.5, peak * 1.1);
   const y = (c: number) => H - 24 - (c / top) * (H - 40);
@@ -528,7 +530,7 @@ function AtOnce({ done, onDone, onNext }: LevelProps) {
             </clipPath>
           </defs>
           {[0, 6, 12, 18, 24].map((h) => (
-            <text key={h} x={x(Math.min(95, h * 4))} y={H - 6} textAnchor="middle" className="gl-axis">
+            <text key={h} x={x(Math.min(95, h * 4))} y={H - 6} textAnchor={h === 24 ? 'end' : 'middle'} className="gl-axis">
               {h === 24 ? 'midnight' : h === 0 ? 'midnight' : h === 12 ? 'noon' : `${h % 12} ${h < 12 ? 'am' : 'pm'}`}
             </text>
           ))}
