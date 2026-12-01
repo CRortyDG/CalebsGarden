@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { about, experience, site, type Project } from '@/projects';
 import { ProjectDetails } from '@/site/ProjectDetails';
 import { ProjectList } from '@/site/ProjectList';
+import { PotList } from '@/site/PotList';
 import { SeedList } from '@/site/SeedList';
 import type { Usage } from '@/usage';
 import { formatDate, postUrl, type Post } from '../../app/notes/_parts/posts';
@@ -101,7 +102,7 @@ export function Overgrowth({ projects, usage, notes = [] }: { projects: Project[
           <nav className="og-buds" aria-label="Projects">
             {projects.map(
               (p) =>
-                (p.type !== 'empty' || p.seeds?.length) && (
+                (p.type !== 'empty' || p.seeds?.length || p.pots?.length) && (
                   <a key={p.id} className="og-bud" href={`#${p.id}`}>
                     <span className="og-bud-name">{p.name}</span>
                     {p.blurb && <span className="og-bud-note">{p.blurb}</span>}
@@ -134,6 +135,7 @@ export function Overgrowth({ projects, usage, notes = [] }: { projects: Project[
                     <h2 id={`og-${p.id}`}>{p.name}</h2>
                     {p.blurb && <p className="sheet-blurb">{p.blurb}</p>}
                     {p.about && <p className="sheet-about">{p.about}</p>}
+                    {p.pots && p.pots.length > 0 && <PotList pots={p.pots} />}
                     {p.seeds && p.seeds.length > 0 && <SeedList seeds={p.seeds} />}
                     {p.id === 'notes' && notes.length > 0 && (
                       <ol className="og-latest" aria-label="Latest notes">

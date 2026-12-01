@@ -40,6 +40,20 @@ export interface Project {
   year?: number;
   /** Small free tools growing here, each a page on this site. Shown as a list in the card. */
   seeds?: Seed[];
+  /** Newer sites of their own, each with its own little server. Shown as a list in the card. */
+  pots?: Pot[];
+}
+
+/** A newer site of its own, listed in the Just planted card. */
+export interface Pot {
+  name: string;
+  what: string;
+  /** The live site. */
+  href: string;
+  /** The domain, shown beside the name. */
+  hostLabel: string;
+  /** Tools that grow inside it, each on its own address. */
+  inside?: Pot[];
 }
 
 /** One small free tool: a name, one line on what it does, and where it lives. */
@@ -140,6 +154,37 @@ export const projects: Project[] = [
       height: 630,
     },
     habitat: 'Madison, WI',
+  },
+  {
+    id: 'pots',
+    name: 'Just planted',
+    blurb: 'new pots, still small',
+    about:
+      'Newer pots, each with its own little server and its own bill. Free, no accounts, and still finding their shape, so expect them to change.',
+    pots: [
+      {
+        name: 'Guestbook Garden',
+        what: 'One guestbook with a map, shared by small sites. Pin the town you’re from and leave a line, once a day.',
+        href: 'https://guestbook.garden',
+        hostLabel: 'guestbook.garden',
+      },
+      {
+        name: 'Heirloom Garden',
+        what: 'Private tools for families behind one family link. Only the family can read what’s kept.',
+        href: 'https://heirloom.garden',
+        hostLabel: 'heirloom.garden',
+        inside: [
+          {
+            name: 'Recipe book',
+            what: 'The family’s recipes in one place, printable as a book.',
+            href: 'https://recipes.heirloom.garden',
+            hostLabel: 'recipes.heirloom.garden',
+          },
+        ],
+      },
+    ],
+    status: 'seedling',
+    type: 'empty',
   },
   {
     id: 'notes',
