@@ -826,10 +826,41 @@
   .lg-lead {
     font-size: 0.86rem;
   }
+  /* two rows of pots don't fit under the words on a short phone, so the garden scrolls here
+     instead of sliding up behind the intro */
+  .lg:not(.is-roots) {
+    height: auto;
+    min-height: 100svh;
+  }
+  .lg:not(.is-roots) .lg-stage {
+    display: flex;
+    flex: 1 0 auto;
+  }
+  .lg:not(.is-roots) .lg-scene {
+    position: relative;
+    flex: 1;
+    padding-top: 18px; /* room for the first row's rain clouds */
+  }
+  .lg-score-part {
+    white-space: nowrap;
+  }
+  /* pots line up by their tops, so a name that wraps (Dungeon Garden) hangs below instead of
+     lifting its pot off the shelf */
   .lg-shelf {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 4px 6px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px 6px;
     border-bottom-width: 8px;
+  }
+  .lg-pot-name,
+  .lg-barrel-label {
+    font-size: 0.82rem;
+    line-height: 1.2;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .lg-barrel-label small {
+    font-size: 0.66rem;
   }
   .lg-pot-art,
   .lg-barrel svg {

@@ -340,7 +340,10 @@ export function LiveGarden({ data }: { data: GardenSnapshot }) {
             <b>{money(data.per1000)}</b> per 1,000 visits
             {data.barrelUsed !== null && (
               <>
-                <span aria-hidden="true"> · </span>the paid barrel is <b>{Math.round(data.barrelUsed * 100)}%</b> used
+                <span aria-hidden="true"> · </span>
+                <span className="lg-score-part">
+                  the paid barrel is <b>{Math.round(data.barrelUsed * 100)}%</b> used
+                </span>
               </>
             )}
           </p>
