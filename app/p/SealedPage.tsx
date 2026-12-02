@@ -6,7 +6,7 @@ type Sealed = { v: 1; iv: string; ct: string };
 type State = 'opening' | 'open' | 'locked';
 
 const FONTS =
-  'https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Fraunces:ital,opsz,wght@0,9..144,700;0,9..144,800;1,9..144,700&family=Silkscreen&display=swap';
+  'https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Fraunces:ital,opsz,wght@0,9..144,700;0,9..144,800;1,9..144,700&family=Silkscreen&family=Yellowtail&display=swap';
 
 function fromB64url(s: string): Uint8Array<ArrayBuffer> {
   const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4);
