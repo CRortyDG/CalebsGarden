@@ -1,7 +1,7 @@
 // What the projects cost to run and how many people use them, for the home page.
 // Each project with numbers gets an entry; Dungeon Garden joins once groups are playing it.
 
-import { getMadtownStats, MADTOWN_CAPACITY_PER_DAY, MADTOWN_COST_FOOTNOTE, MADTOWN_MONTHLY_USD } from '@/madtown-stats';
+import { getMadtownStats, MADTOWN_CAPACITY_PER_DAY, MADTOWN_COST_FOOTNOTE, MADTOWN_DB_PLAN_USD, MADTOWN_MONTHLY_USD } from '@/madtown-stats';
 
 export interface ProjectUsage {
   /** Project id in src/projects.ts. */
@@ -12,8 +12,10 @@ export interface ProjectUsage {
   sinceLaunch: number | null;
   /** What it costs a month, in dollars. */
   monthlyUsd: number;
-  /** Roughly how many people a day the same monthly cost would carry (an estimate). */
+  /** Roughly how many people a day the flat plan below carries (an estimate). */
   capacityPerDay?: number;
+  /** The flat plan that capacityPerDay is measured against, in dollars a month. */
+  planUsd?: number;
   /** A short line saying what the monthly cost is. */
   costNote?: string;
 }
@@ -35,6 +37,7 @@ export async function getUsage(): Promise<Usage> {
     sinceLaunch: stats?.visitorsSinceLaunch ?? null,
     monthlyUsd: MADTOWN_MONTHLY_USD,
     capacityPerDay: MADTOWN_CAPACITY_PER_DAY ?? undefined,
+    planUsd: MADTOWN_DB_PLAN_USD,
     costNote: MADTOWN_COST_FOOTNOTE,
   };
   const projects = [madtown];

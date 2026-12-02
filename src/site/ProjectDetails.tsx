@@ -51,7 +51,7 @@ export function ProjectDetails({ project, titleId, usage }: { project: Project; 
           <p className="sheet-stats-note">
             {usage.capacityPerDay ? (
               <>
-                At today&apos;s usage, that ${fmt(usage.monthlyUsd)} plan carries about {fmt(usage.capacityPerDay)} people a day before it needs an
+                At today&apos;s usage, the ${fmt(usage.planUsd ?? usage.monthlyUsd)} database plan carries about {fmt(usage.capacityPerDay)} people a day before it needs an
                 upgrade.{' '}
               </>
             ) : null}

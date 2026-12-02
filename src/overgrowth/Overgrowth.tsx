@@ -92,7 +92,7 @@ export function Overgrowth({ projects, usage, notes = [] }: { projects: Project[
             <p className="og-ledger-note">
               {usage.projects[0].capacityPerDay ? (
                 <>
-                  At today&apos;s usage, that ${fmt(usage.monthlyUsd)} plan carries about {fmt(usage.projects[0].capacityPerDay)} people a day before it needs
+                  At today&apos;s usage, the ${fmt(usage.projects[0].planUsd ?? usage.monthlyUsd)} database plan carries about {fmt(usage.projects[0].capacityPerDay)} people a day before it needs
                   an upgrade.{' '}
                 </>
               ) : null}

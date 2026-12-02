@@ -9,19 +9,25 @@ export const MADTOWN_STATS_URL = process.env.MADTOWN_STATS_URL ?? 'https://madto
 export const REVALIDATE_SECONDS = 43200;
 
 /**
- * What madtown.today costs a month, as c chose to show it (November 2026): the 250 MB fixed
- * Upstash Redis plan, $15 (c, 22 Nov 2026). Hosting the site itself is c's own choice and isn't tied to how many
- * people use it, so it isn't shown here (c, 22 Nov 2026).
+ * What madtown.today costs a month, matching its own public "What it costs" page
+ * (madtown.today/costs, lib/costs.ts in the madtowntoday repo): last month's invoices
+ * (Oct 22 to Nov 21 2026), less the lines Caleb covers himself (Vercel Pro, the CDN add-on
+ * bought by mistake, test-branch builds, the logging add-on). Upstash $15.07 + Vercel usage
+ * $7.21 = $22.28. Update both sites together when a new month's bill is typed in.
  */
 export const MADTOWN_COSTS = [
   { item: 'Upstash Redis, 250 MB', note: 'counters, presence, the guestbook', usd: 15 },
+  { item: 'Vercel usage', note: 'pages and games answering, storage, the visit counter', usd: 7 },
 ] as const;
+/** The fixed Upstash plan on its own: the part with a flat price and a daily-visitor ceiling. */
+export const MADTOWN_DB_PLAN_USD = 15;
 /** Shown under every madtown.today cost on the site, so the number says what it is. */
-export const MADTOWN_COST_FOOTNOTE = 'The 250 MB Upstash Redis database that holds everything.';
+export const MADTOWN_COST_FOOTNOTE =
+  'The 250 MB Upstash Redis database and Vercel’s usage charges, from last month’s invoices. Every line is on madtown.today/costs.';
 export const MADTOWN_MONTHLY_USD = MADTOWN_COSTS.reduce((s, c) => s + c.usd, 0);
 
 /**
- * Roughly how many people a day the $15 plan carries before it needs an upgrade, at the way
+ * Roughly how many people a day the $15 database plan carries before it needs an upgrade, at the way
  * people use the site now, or null for no claim. Measured 22 Nov 2026 from the Upstash usage
  * tab (Fixed 250MB, two regions):
  * - Bandwidth is the limit that matters: 6 GB of the plan's 50 GB a month, 1 to 22 November,
