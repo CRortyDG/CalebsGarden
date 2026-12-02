@@ -9,7 +9,7 @@
 // its command counts) and Upstash usage tab, 1 to 22 November 2026; Dungeon Garden's
 // src/shared/hosting.ts (Cloudflare's published Workers Paid prices, checked 2026-11-15).
 
-import { MADTOWN_CAPACITY_PER_DAY, MADTOWN_MONTHLY_USD } from '@/madtown-stats';
+import { MADTOWN_CAPACITY_PER_DAY, MADTOWN_DB_PLAN_USD, MADTOWN_MONTHLY_USD } from '@/madtown-stats';
 
 export type Water = 'barrel' | 'rain';
 export type Crop = 'tomato' | 'pumpkin' | 'sunflower' | 'herbs';
@@ -99,7 +99,7 @@ export interface Site {
 export const MADTOWN_COMMANDS_PER_VISIT = 6500;
 /** About 50 million commands in 22 days, scaled to 30. */
 const MADTOWN_COMMANDS_PER_MONTH = 68_000_000;
-const perMillion = (MADTOWN_MONTHLY_USD / MADTOWN_COMMANDS_PER_MONTH) * 1e6; // about $0.22
+const perMillion = (MADTOWN_DB_PLAN_USD / MADTOWN_COMMANDS_PER_MONTH) * 1e6; // about $0.22
 const cmd = (n: number) => `$${((perMillion * n) / 1e6).toFixed(7).replace(/0+$/, '')}`;
 
 export const SITES: Site[] = [
@@ -111,7 +111,7 @@ export const SITES: Site[] = [
     crop: 'tomato',
     monthlyUsd: MADTOWN_MONTHLY_USD,
     water: 'barrel',
-    waterNote: `A flat $${MADTOWN_MONTHLY_USD} database plan that carries about ${(MADTOWN_CAPACITY_PER_DAY ?? 2000).toLocaleString('en-US')} people a day.`,
+    waterNote: `A flat $${MADTOWN_DB_PLAN_USD} database plan that carries about ${(MADTOWN_CAPACITY_PER_DAY ?? 2000).toLocaleString('en-US')} people a day.`,
     roots: {
       nodes: [
         {
@@ -173,7 +173,7 @@ export const SITES: Site[] = [
           tier: 3,
           tech: 'Upstash, 250 MB fixed plan, two regions',
           runs: 'A managed Redis reached over HTTPS, not a socket: each call is a REST request',
-          cost: `$${MADTOWN_MONTHLY_USD} a month, flat; about $${perMillion.toFixed(2)} per million commands at today's use`,
+          cost: `$${MADTOWN_DB_PLAN_USD} a month, flat; about $${perMillion.toFixed(2)} per million commands at today's use`,
           data: "Daily counters, who's online, the guestbook, the shared canvas, today's puzzles. About 11 MB of 250 MB",
           limits: `50 GB of bandwidth a month runs out first: about ${(MADTOWN_CAPACITY_PER_DAY ?? 2000).toLocaleString('en-US')} people a day. Past that, no Upstash plan answers more than about 16,000 commands a second`,
         },
@@ -241,7 +241,7 @@ export const SITES: Site[] = [
         { what: 'A puzzle, a vote, a wave', often: 'when you do something', uses: 'a few commands', each: cmd(4) },
         { what: 'One visitor-day, all in', often: 'measured, 1 to 22 Nov', uses: `about ${MADTOWN_COMMANDS_PER_VISIT.toLocaleString('en-US')} commands`, each: `$${((perMillion * MADTOWN_COMMANDS_PER_VISIT) / 1e6).toFixed(4)}` },
       ],
-      perVisit: `About ${((perMillion * MADTOWN_COMMANDS_PER_VISIT) / 1e6 * 100).toFixed(2)}¢ a visitor-day, or about $${perMillion.toFixed(2)} per million database commands, because the $${MADTOWN_MONTHLY_USD} is flat.`,
+      perVisit: `About ${((perMillion * MADTOWN_COMMANDS_PER_VISIT) / 1e6 * 100).toFixed(2)}¢ a visitor-day, or about $${perMillion.toFixed(2)} per million database commands, because the $${MADTOWN_DB_PLAN_USD} database plan is flat.`,
       note: 'Most commands are open tabs asking whether anything changed: one tab left open for an hour makes about 900 room checks. Turn on Planned to see the fix: a room that only talks when something happens.',
     },
   },
