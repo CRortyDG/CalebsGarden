@@ -8,6 +8,8 @@ type State = 'opening' | 'open' | 'locked';
 const FONTS =
   'https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Fraunces:ital,opsz,wght@0,9..144,700;0,9..144,800;1,9..144,700&family=Silkscreen&family=Yellowtail&display=swap';
 
+const PAPER = '#faf3e6';
+
 function fromB64url(s: string): Uint8Array<ArrayBuffer> {
   const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4);
   const bin = atob(b64);
@@ -49,16 +51,21 @@ export function SealedPage() {
         }
         const root = host.current.shadowRoot ?? host.current.attachShadow({ mode: 'open' });
         root.innerHTML = html;
+        // Paint the whole viewport paper-colored so iOS rubber-band overscroll doesn't flash the site's dark background.
+        document.documentElement.style.background = PAPER;
+        document.body.style.background = PAPER;
         setState('open');
       })
       .catch(() => !cancelled && setState('locked'));
     return () => {
       cancelled = true;
+      document.documentElement.style.background = '';
+      document.body.style.background = '';
     };
   }, []);
 
   return (
-    <main style={{ minHeight: '100vh', background: state === 'open' ? '#faf3e6' : undefined }}>
+    <main style={{ minHeight: '100vh', overflowX: 'clip', background: state === 'open' ? PAPER : undefined }}>
       <div ref={host} />
       {state === 'locked' && (
         <p style={{ maxWidth: '32rem', margin: '20vh auto', padding: '0 20px', textAlign: 'center' }}>
