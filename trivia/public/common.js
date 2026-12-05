@@ -4,6 +4,21 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&a
 
 export const partyId = () => (location.pathname.match(/^\/p\/([a-z0-9]{6})/) || [])[1] || "";
 
+// Server clock minus this device's clock, so every screen's timer agrees.
+export const clock = { offset: 0, now: () => Date.now() + clock.offset };
+
+// Seconds shown by a timer: counting down from t.seconds, or up when seconds is 0.
+export function timerValue(t) {
+  if (!t) return null;
+  const end = t.pausedAt || clock.now();
+  const gone = Math.max(0, (end - t.startAt) / 1000);
+  return t.seconds ? Math.max(0, t.seconds - gone) : gone;
+}
+export const fmtTime = (sec, up = false) => {
+  const s = up ? Math.floor(sec) : Math.ceil(sec - 1e-6);
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+};
+
 // Poll the party. Calls onState(state) whenever it changes. Keeps going through hiccups.
 export function follow(id, onState, every = 1500) {
   let rev = null;
@@ -12,7 +27,10 @@ export function follow(id, onState, every = 1500) {
   async function tick() {
     if (stopped) return;
     try {
+      const sent = Date.now();
       const r = await fetch(`/api/p/${id}/state${rev === null ? "" : "?rev=" + rev}`, { cache: "no-store" });
+      const srv = Number(r.headers.get("x-now"));
+      if (srv) clock.offset = srv - (sent + Date.now()) / 2;
       if (r.status === 200) {
         const s = await r.json();
         rev = s.rev;
@@ -70,3 +88,15 @@ export function copy(text) {
 }
 
 export const MEDAL = { 1: "1st", 2: "2nd", 3: "3rd" };
+
+// QR code as an SVG string (dark modules on white, quiet zone of 2).
+export async function qrSVG(text) {
+  const { default: qrcode } = await import("/vendor/qrcode.mjs");
+  const qr = qrcode(0, "M");
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount();
+  let d = "";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#1d2a22"/></svg>`;
+}
