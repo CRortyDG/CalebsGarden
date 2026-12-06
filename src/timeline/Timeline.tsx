@@ -12,7 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { MadtownEvent } from '@/madtown-events';
 import { EVENT_KINDS } from '@/madtown-events';
 import type { MadtownArticle, MadtownTimeline, Source, TimelineDay } from '@/madtown-timeline';
-import { SOURCES } from '@/madtown-timeline';
+import { n as count, show, SOURCES } from '@/madtown-timeline';
 import './timeline.css';
 
 type Lens = 'visitors' | 'sources' | 'stayed';
@@ -75,13 +75,13 @@ function segmentsFor(day: TimelineDay, lens: Lens): Segment[] {
       { key: 'back', value: back, cls: 'tl-back' },
       { key: 'new', value: fresh, cls: 'tl-new' },
       // Readers who landed on a story and never opened the homepage: in no visitor count.
-      { key: 'read', value: day.articleOnly ?? 0, cls: 'tl-read' },
+      { key: 'read', value: count(day.articleOnly), cls: 'tl-read' },
     ];
   }
   if (lens === 'sources') {
     if (!day.sources) return [{ key: 'unknown', value: day.newBrowsers, cls: 'tl-src-unknown' }];
     // The sources hash and the cohort set are counted apart and can differ by a few.
-    return SOURCES.map((s) => ({ key: s, value: day.sources![s], cls: `tl-src-${s}` }));
+    return SOURCES.map((s) => ({ key: s, value: count(day.sources![s]), cls: `tl-src-${s}` }));
   }
   return [];
 }
@@ -258,7 +258,7 @@ export default function Timeline({ data, events }: TimelineProps) {
   const yMax = useMemo(() => {
     const m =
       lens === 'visitors'
-        ? Math.max(...days.map((d) => Math.max(d.visitors ?? 0, d.newBrowsers) + (d.articleOnly ?? 0)))
+        ? Math.max(...days.map((d) => Math.max(d.visitors ?? 0, d.newBrowsers) + count(d.articleOnly)))
         : Math.max(...days.map((d) => d.newBrowsers));
     return Math.max(10, m) * 1.06;
   }, [days, lens]);
@@ -530,11 +530,11 @@ export default function Timeline({ data, events }: TimelineProps) {
                   <th scope="row">{shortDate(d.date)}</th>
                   <td>{d.visitors === null ? '—' : fmt(d.visitors)}</td>
                   <td>{fmt(d.newBrowsers)}</td>
-                  <td>{d.sources ? fmt(d.sources.reddit) : '—'}</td>
+                  <td>{d.sources ? show(d.sources.reddit) : '—'}</td>
                   <td>{d.newStarted === null ? '—' : fmt(d.newStarted)}</td>
                   <td>{d.back1 === null ? '—' : fmt(d.back1)}</td>
                   <td>{d.back7 === null ? '—' : fmt(d.back7)}</td>
-                  <td>{d.articleOnly ? fmt(d.articleOnly) : '—'}</td>
+                  <td>{d.articleOnly ? show(d.articleOnly) : '—'}</td>
                   <td>{d.regulars === null ? '—' : fmt(d.regulars)}</td>
                 </tr>
               ))}
@@ -615,14 +615,14 @@ function EventCard({
       <>
         <p className="tl-card-stat">
           madtown counted <strong>{fmt(story.readers)}</strong> browsers landing on the story from outside
-          {story.sources.reddit > 0 ? <>, {pct(story.sources.reddit, story.readers)}% from Reddit</> : null}. <strong>{fmt(story.onlyRead)}</strong> (
-          {pct(story.onlyRead, story.readers)}%) read it and never opened the homepage; <strong>{fmt(story.openedSite)}</strong> went on to open it, and{' '}
-          {fmt(story.knewSite)} already knew the site.
+          {count(story.sources.reddit) > 0 ? <>, {pct(count(story.sources.reddit), story.readers)}% from Reddit</> : null}. <strong>{show(story.onlyRead)}</strong>
+          {typeof story.onlyRead === 'number' ? <> ({pct(story.onlyRead, story.readers)}%)</> : null} read it and never opened the homepage;{' '}
+          <strong>{show(story.openedSite)}</strong> went on to open it, and {show(story.knewSite)} already knew the site.
         </p>
-        {ft.total >= 20 && (
+        {count(ft.total) >= 30 && typeof ft.played === 'number' && typeof ft.sameDay === 'number' && typeof ft.week === 'number' && (
           <p className="tl-card-stat">
-            Of the {fmt(ft.total)} for whom it was their first madtown page, <strong>{pct(ft.played, ft.total)}%</strong> played a puzzle under it and{' '}
-            <strong>{pct(ft.sameDay + ft.week, ft.total)}%</strong> opened the homepage within a week.
+            Of the {show(ft.total)} for whom it was their first madtown page, <strong>{pct(ft.played, count(ft.total))}%</strong> played a puzzle under it and{' '}
+            <strong>{pct(ft.sameDay + ft.week, count(ft.total))}%</strong> opened the homepage within a week.
           </p>
         )}
       </>
@@ -630,7 +630,7 @@ function EventCard({
   } else if (mark.kind === 'post' || mark.kind === 'press' || mark.kind === 'story') {
     const two = next && mark.kind !== 'press' ? [d, next] : [d];
     const fresh = two.reduce((s, x) => s + x.newBrowsers, 0);
-    const reddit = two.reduce((s, x) => s + (x.sources?.reddit ?? 0), 0);
+    const reddit = two.reduce((s, x) => s + count(x.sources?.reddit), 0);
     const b1 = two.every((x) => x.back1 !== null) ? two.reduce((s, x) => s + (x.back1 ?? 0), 0) : null;
     const b7 = two.every((x) => x.back7 !== null) ? two.reduce((s, x) => s + (x.back7 ?? 0), 0) : null;
     stat = (

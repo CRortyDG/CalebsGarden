@@ -44,6 +44,14 @@ export function ProjectDetails({ project, titleId, usage }: { project: Project; 
               <dt>Costs a month</dt>
               <dd>${fmt(usage.monthlyUsd)}</dd>
             </div>
+            {project.stats && (
+              <a className="sheet-stats-link" href={project.stats} aria-label={`Live stats on ${project.hostLabel ?? project.name}`} title="Live stats">
+                <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                  <path d="M3 17V10M8 17V4M13 17V8M18 17V12" />
+                </svg>
+                <span>Live stats</span>
+              </a>
+            )}
           </dl>
         )}
         {usage?.costNote && <p className="sheet-stats-note">{usage.costNote}</p>}

@@ -30,6 +30,8 @@ export interface Project {
   source?: string;
   /** Path of a page on this site with its numbers over time, if it has one. */
   numbers?: string;
+  /** The project's own public stats dashboard (an outside link), if it has one. */
+  stats?: string;
   /** Card image under /public (1200×630, like a link preview), with its real pixel size. */
   image?: { src: string; alt: string; width: number; height: number };
   /** Three to five short "built with" tags. */
@@ -147,6 +149,7 @@ export const projects: Project[] = [
     href: 'https://madtown.today',
     hostLabel: 'madtown.today',
     numbers: '/madtown',
+    stats: 'https://madtown.today/stats',
     image: {
       src: '/projects/madtown.png',
       alt: 'madtown.today: a homepage for the isthmus, with the Chair Stack, Four Lakes and Madison Asks cards',
