@@ -6,6 +6,16 @@
 export const SOURCES = ['reddit', 'search', 'social', 'otherSite', 'sharedResult', 'postedLink', 'direct'] as const;
 export type Source = (typeof SOURCES)[number];
 
+/**
+ * A count madtown publishes for a slice (one source on one day, one story's readers who stayed).
+ * Under 10 it sends "<10" instead of the number, so a small slice can't point at a person.
+ */
+export type Count = number | '<10';
+/** A Count as a number to draw or add up ("<10" counts as 0). */
+export const n = (c: Count | null | undefined): number => (typeof c === 'number' ? c : 0);
+/** A Count to show: "under 10", or the number with commas. */
+export const show = (c: Count): string => (c === '<10' ? 'under 10' : c.toLocaleString('en-US'));
+
 export type TimelineDay = {
   date: string;
   /** Unique browsers that Madison day. Null only in a partial export. */
@@ -15,7 +25,7 @@ export type TimelineDay = {
   /** First seen that day. */
   newBrowsers: number;
   /** Where the new browsers came from; null before sources were recorded. */
-  sources: Record<Source, number> | null;
+  sources: Record<Source, Count> | null;
   /** New browsers who started a daily game that same day. */
   newStarted: number | null;
   /** Visitors who started a daily game. */
@@ -28,11 +38,11 @@ export type TimelineDay = {
   weekBrowsers: number | null;
   gamesFinished: number;
   /** Browsers that landed straight on a Gazette story that day, and of them, never opened the homepage. Not in `visitors`. */
-  articleReaders?: number;
-  articleOnly?: number;
+  articleReaders?: Count;
+  articleOnly?: Count;
 };
 
-export type FirstTimers = { total: number; played: number; sameDay: number; week: number; later: number; notYet: number; recent: number };
+export type FirstTimers = Record<'total' | 'played' | 'sameDay' | 'week' | 'later' | 'notYet' | 'recent', Count>;
 
 /** One Gazette story: browsers that landed on it from outside, and what they did next. */
 export type MadtownArticle = {
@@ -40,10 +50,10 @@ export type MadtownArticle = {
   runs: string;
   satire: boolean;
   readers: number;
-  knewSite: number;
-  openedSite: number;
-  onlyRead: number;
-  sources: Record<Source, number>;
+  knewSite: Count;
+  openedSite: Count;
+  onlyRead: Count;
+  sources: Record<Source, Count>;
   firstTimers: FirstTimers;
 };
 
@@ -53,6 +63,8 @@ export type MadtownTimeline = {
   regularDays: number;
   days: TimelineDay[];
   articles: MadtownArticle[];
+  /** Stories with under 10 readers from outside, which madtown leaves out of `articles`. */
+  quietStories: number;
 };
 
 export const MADTOWN_TIMELINE_URL = process.env.MADTOWN_TIMELINE_URL ?? 'https://madtown.today/api/public-timeline';
@@ -75,7 +87,7 @@ export async function getMadtownTimeline(): Promise<MadtownTimeline | null> {
     if (!res.ok) return null;
     const body: unknown = await res.json();
     if (!valid(body)) return null;
-    return { updated: body.updated, visitorsSinceLaunch: body.visitorsSinceLaunch, regularDays: body.regularDays ?? 3, days: body.days, articles: Array.isArray(body.articles) ? body.articles : [] };
+    return { updated: body.updated, visitorsSinceLaunch: body.visitorsSinceLaunch, regularDays: body.regularDays ?? 3, days: body.days, articles: Array.isArray(body.articles) ? body.articles : [], quietStories: Number(body.quietStories) || 0 };
   } catch {
     return null;
   }

@@ -428,6 +428,30 @@ button {
   padding: 12px 0;
   border-block: 1px solid var(--sheet-line);
 }
+.sheet-stats-link {
+  align-self: center;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border: 1px solid var(--sheet-line);
+  border-radius: 999px;
+  font: 500 0.66rem var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sheet-fg);
+  text-decoration: none;
+}
+.sheet-stats-link:hover {
+  border-color: var(--sheet-accent);
+}
+.sheet-stats-link svg {
+  fill: none;
+  stroke: var(--sheet-accent);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
 .sheet-stats-note {
   margin: -2px 0 2px;
   font-size: 0.8rem;
