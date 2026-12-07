@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f1214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Daily</title>
+<!--
+  Daily tracker. One file, no build, no server.
+  Everything lives in this browser's localStorage under STORE_KEY.
+  Use Backup > Export to move data between phone and laptop.
+
+  Layout of the code:
+    1. Plan config (targets, presets, weekly schedule)  <- edit these first
+    2. Storage + date helpers
+    3. Today screen
+    4. Progress screen
+    5. Backup screen
+-->
+<style>
+  :root {
+    --bg: #0f1214;
+    --card: #181c1f;
+    --card-2: #20262a;
+    --line: #2c3338;
+    --text: #e8ecee;
+    --muted: #8d989f;
+    --accent: #5ad19a;
+    --accent-ink: #062b1a;
+    --warn: #f2b84b;
+    --bad: #ef6f6c;
+    --water: #59b7ff;
+    --protein: #c58bff;
+    --radius: 14px;
+    --tap: 52px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom));
+    min-height: 100vh;
+  }
+  main { max-width: 560px; margin: 0 auto; padding: 12px 14px 24px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row.wrap { flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .big { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .num { font-variant-numeric: tabular-nums; }
+  .good { color: var(--accent); }
+  .warn { color: var(--warn); }
+  .bad { color: var(--bad); }
+  [hidden] { display: none !important; }
+
+  button, .btn {
+    min-height: var(--tap); padding: 0 16px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card-2); color: var(--text); font: inherit; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; touch-action: manipulation;
+  }
+  button:active { transform: scale(.97); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button.ghost { background: transparent; }
+  button.sm { min-height: 40px; padding: 0 12px; font-size: 14px; }
+  button.icon { width: var(--tap); padding: 0; font-size: 22px; }
+  input, select, textarea {
+    min-height: var(--tap); border-radius: 12px; border: 1px solid var(--line); background: var(--bg);
+    color: var(--text); font: inherit; font-size: 18px; padding: 0 12px; width: 100%;
+  }
+  textarea { padding: 12px; min-height: 96px; resize: vertical; font-size: 16px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .bar { height: 12px; background: var(--card-2); border-radius: 99px; overflow: hidden; position: relative; margin: 8px 0 4px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .2s; }
+  .bar.water > i { background: var(--water); }
+  .bar.protein > i { background: var(--protein); }
+  .bar .zone { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--text); border-right: 2px solid var(--text); opacity: .5; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { background: var(--card-2); border-radius: 12px; padding: 10px; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--muted); }
+
+  /* Day header */
+  .dayhead { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .dayhead .title { flex: 1; text-align: center; }
+  .dayhead .title b { display: block; font-size: 20px; }
+
+  /* Checks */
+  .check { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; justify-content: flex-start; padding: 10px 14px; min-height: 60px; }
+  .check .box { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--muted); flex: none; display: grid; place-items: center; font-size: 18px; }
+  .check.on { border-color: var(--accent); }
+  .check.on .box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .check + .check, .check + .sub { margin-top: 8px; }
+  .sub { padding-left: 54px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { background: var(--card-2); border-radius: 99px; padding: 4px 10px; font-size: 13px; }
+
+  .presets { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .preset { justify-content: space-between; text-align: left; padding: 8px 14px; }
+  .preset small { color: var(--muted); font-weight: 500; white-space: nowrap; }
+  .meal-group + .meal-group { margin-top: 12px; }
+  .list { list-style: none; margin: 8px 0 0; padding: 0; }
+  .list li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+
+  /* Tabs */
+  nav.tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--card);
+    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5;
+  }
+  nav.tabs button { flex: 1; border: 0; border-radius: 0; background: transparent; min-height: 64px; color: var(--muted); }
+  nav.tabs button[aria-selected="true"] { color: var(--accent); }
+
+  /* Sheet + toast */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { background: var(--card); width: 100%; max-width: 560px; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .toast {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom));
+    background: var(--text); color: var(--bg); border-radius: 12px; padding: 6px 6px 6px 14px; z-index: 20;
+    display: flex; align-items: center; gap: 10px; max-width: calc(100% - 28px); font-weight: 600;
+  }
+  .toast button { min-height: 40px; background: var(--bg); color: var(--text); border: 0; }
+
+  svg.chart { width: 100%; height: auto; display: block; }
+  svg.chart text { fill: var(--muted); font-size: 11px; }
+  table.hist { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  table.hist th, table.hist td { padding: 8px 4px; text-align: right; border-top: 1px solid var(--line); }
+  table.hist th:first-child, table.hist td:first-child { text-align: left; }
+  table.hist tr[data-day] { cursor: pointer; }
+  .note { border-left: 3px solid var(--warn); }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="today">Today</button>
+  <button role="tab" data-tab="progress">Progress</button>
+  <button role="tab" data-tab="backup">Backup</button>
+</nav>
+
+<script>
+'use strict';
+
+/* ============================================================
+   1. Plan config. Change targets and presets here.
+   ============================================================ */
+const PLAN = {
+  goalWeight: 190,
+  kcalMin: 2500,
+  kcalMax: 2800,
+  proteinTarget: 190,   // bar target
+  proteinHit: 180,      // counts as "hit" for the streak
+  waterTarget: 144,     // oz
+  waterStep: 24,        // oz per tap
+  weekdayMiles: 10,     // walking pad target Mon-Fri
+  speedDefault: 2.5,
+  speedMin: 2.0,
+  speedMax: 3.0,
+};
+
+const PRESETS = {
+  Breakfast: [
+    { name: 'Egg scramble + toast', kcal: 530, protein: 52 },
+    { name: 'Greek yogurt bowl', kcal: 480, protein: 48 },
+    { name: 'Protein overnight oats', kcal: 500, protein: 40 },
+  ],
+  'Lunch / dinner': [
+    { name: 'Beef, sweet potato, cottage cheese, green beans', kcal: 830, protein: 70 },
+    { name: 'Chicken rice bowl', kcal: 750, protein: 75 },
+    { name: 'Rotisserie chicken wraps', kcal: 800, protein: 65 },
+  ],
+  Snack: [
+    { name: 'Protein shake + banana', kcal: 250, protein: 25 },
+    { name: 'Cup of cottage cheese', kcal: 180, protein: 24 },
+  ],
+};
+
+// Quick sets offered after each walking pad mile. First one is the default.
+const SET_KINDS = [
+  { id: 'squat', label: 'BW squats (max)' },
+  { id: 'swing', label: 'KB swings' },
+];
+
+// 0 = Sunday. Items: lift, pad, zwift, dog.
+const SCHEDULE = {
+  0: ['dog'],
+  1: ['lift', 'pad', 'dog'],
+  2: ['pad', 'dog', 'zwift'],
+  3: ['lift', 'pad', 'dog'],
+  4: ['pad', 'dog', 'zwift'],
+  5: ['lift', 'pad', 'dog'],
+  6: ['dog', 'zwift'],
+};
+const ITEM_LABELS = {
+  lift: 'Lift (AM)',
+  pad: 'Walking pad',
+  zwift: 'Zwift (evening)',
+  dog: 'Dog walk (~3 mi / 1 hr)',
+};
+
+/* ============================================================
+   2. Storage + date helpers
+   ============================================================ */
+const STORE_KEY = 'daily-tracker-v1';
+
+function blankData() {
+  return { version: 1, speed: PLAN.speedDefault, days: {}, waist: {} };
+}
+function blankDay() {
+  return { weight: null, miles: [], lift: false, dog: false, zwift: false, zwiftKj: null, water: 0, meals: [], note: '' };
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return blankData();
+    return normalize(JSON.parse(raw));
+  } catch (e) {
+    console.error(e);
+    return blankData();
+  }
+}
+function normalize(d) {
+  if (!d || typeof d !== 'object' || typeof d.days !== 'object') throw new Error('Not a tracker backup');
+  const out = blankData();
+  out.speed = clampSpeed(Number(d.speed) || PLAN.speedDefault);
+  for (const [k, v] of Object.entries(d.days || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+    out.days[k] = Object.assign(blankDay(), v);
+  }
+  for (const [k, v] of Object.entries(d.waist || {})) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number(v) > 0) out.waist[k] = Number(v);
+  }
+  return out;
+}
+function save() {
+  localStorage.setItem(STORE_KEY, JSON.stringify(data));
+}
+
+const pad2 = (n) => String(n).padStart(2, '0');
+function keyOf(date) { return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`; }
+function dateOf(key) { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); }
+function addDays(key, n) { const d = dateOf(key); d.setDate(d.getDate() + n); return keyOf(d); }
+function todayKey() { return keyOf(new Date()); }
+function daysBetween(a, b) { return Math.round((dateOf(b) - dateOf(a)) / 86400000); }
+function fmtDay(key, opts = { weekday: 'long', month: 'short', day: 'numeric' }) { return dateOf(key).toLocaleDateString(undefined, opts); }
+function fmtShort(key) { return dateOf(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+function fmtTime(ms) { return new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
+function fmtMins(m) { m = Math.round(m); const h = Math.floor(m / 60); return h ? `${h}h ${pad2(m % 60)}m` : `${m}m`; }
+const round1 = (n) => Math.round(n * 10) / 10;
+function clampSpeed(s) { return Math.min(PLAN.speedMax, Math.max(PLAN.speedMin, round1(s))); }
+
+let data = load();
+
+function day(key) { return data.days[key] || blankDay(); }
+function editDay(key, fn) {
+  const d = data.days[key] || (data.days[key] = blankDay());
+  fn(d);
+  save();
+  render();
+}
+function isWeekday(key) { const w = dateOf(key).getDay(); return w >= 1 && w <= 5; }
+function milesTarget(key) { return isWeekday(key) ? PLAN.weekdayMiles : 0; }
+function dayHasData(d) {
+  return !!d && (d.weight != null || d.miles.length || d.lift || d.dog || d.zwift || d.water || d.meals.length || (d.note || '').trim());
+}
+function totals(d) {
+  return d.meals.reduce((t, m) => ({ kcal: t.kcal + m.kcal, protein: t.protein + m.protein }), { kcal: 0, protein: 0 });
+}
+
+/** Mean of weigh-ins in [endKey - span + 1, endKey]; null if none. */
+function avgWeight(endKey, span = 7) {
+  const vals = [];
+  for (let i = 0; i < span; i++) {
+    const w = data.days[addDays(endKey, -i)]?.weight;
+    if (w != null) vals.push(w);
+  }
+  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+}
+function weighIns() {
+  return Object.keys(data.days).sort().filter((k) => data.days[k].weight != null).map((k) => ({ key: k, w: data.days[k].weight }));
+}
+
+/* ============================================================
+   UI plumbing
+   ============================================================ */
+const app = document.getElementById('app');
+const ui = { tab: 'today', viewKey: todayKey(), followToday: true, showAll: false };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function pct(v, max) { return Math.max(0, Math.min(100, (v / max) * 100)); }
+
+function render() {
+  document.querySelectorAll('nav.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === ui.tab)));
+  const focused = document.activeElement && document.activeElement.id;
+  app.innerHTML = ui.tab === 'today' ? renderToday() : ui.tab === 'progress' ? renderProgress() : renderBackup();
+  if (focused && focused !== 'weight-in') document.getElementById(focused)?.focus();
+}
+
+let toastTimer;
+function toast(msg, undo) {
+  document.querySelector('.toast')?.remove();
+  clearTimeout(toastTimer);
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button class="sm">Undo</button>' : ''}`;
+  if (undo) el.querySelector('button').onclick = () => { undo(); el.remove(); };
+  document.body.appendChild(el);
+  toastTimer = setTimeout(() => el.remove(), 4000);
+}
+
+function sheet(html, wire) {
+  const scrim = document.createElement('div');
+  scrim.className = 'scrim';
+  scrim.innerHTML = `<div class="sheet" role="dialog">${html}</div>`;
+  const close = () => scrim.remove();
+  scrim.addEventListener('click', (e) => { if (e.target === scrim) close(); });
+  document.body.appendChild(scrim);
+  wire(scrim.querySelector('.sheet'), close);
+}
+
+/* ============================================================
+   3. Today screen
+   ============================================================ */
+function renderToday() {
+  const key = ui.viewKey;
+  const d = day(key);
+  const isToday = key === todayKey();
+  return `
+    <div class="dayhead">
+      <button class="icon" data-act="prev" aria-label="Previous day">‹</button>
+      <div class="title"><b>${isToday ? 'Today' : fmtDay(key, { weekday: 'long' })}</b><span class="muted small">${fmtDay(key, { month: 'long', day: 'numeric', year: 'numeric' })}</span></div>
+      <button class="icon" data-act="next" aria-label="Next day" ${isToday ? 'disabled style="opacity:.3"' : ''}>›</button>
+    </div>
+    ${isToday ? '' : '<button class="ghost sm" data-act="go-today" style="width:100%;margin-bottom:12px">Back to today</button>'}
+    ${weighCard(key, d)}
+    ${padCard(key, d)}
+    ${trainingCard(key, d)}
+    ${waterCard(d)}
+    ${mealsCard(d)}
+    <section class="card">
+      <h2>Notes</h2>
+      <textarea id="note" placeholder="How did today go?">${esc(d.note || '')}</textarea>
+    </section>`;
+}
+
+function weighCard(key, d) {
+  const avg = avgWeight(key);
+  const prev = avgWeight(addDays(key, -7));
+  const delta = avg != null && prev != null ? avg - prev : null;
+  const deltaTxt = delta == null ? '–' : `${delta > 0 ? '+' : ''}${round1(delta)}`;
+  return `
+    <section class="card">
+      <h2>Weigh-in</h2>
+      <div class="row">
+        <input id="weight-in" class="grow" type="number" inputmode="decimal" step="0.1" min="50" max="600" placeholder="lb" value="${d.weight ?? ''}">
+        <button class="primary" data-act="save-weight">Save</button>
+      </div>
+      <div class="stats" style="margin-top:10px">
+        <div class="stat"><b>${d.weight ?? '–'}</b><span>today</span></div>
+        <div class="stat"><b>${avg != null ? round1(avg) : '–'}</b><span>7-day avg</span></div>
+        <div class="stat"><b class="${delta == null ? '' : delta <= 0 ? 'good' : 'bad'}">${deltaTxt}</b><span>vs last week</span></div>
+      </div>
+    </section>`;
+}
+
+function padCard(key, d) {
+  const done = d.miles.length;
+  const target = milesTarget(key);
+  const left = Math.max(0, target - done);
+  const minsLeft = left * (60 / data.speed);
+  const isToday = key === todayKey();
+  const finish = isToday && left ? ` · done ~${fmtTime(Date.now() + minsLeft * 60000)}` : '';
+  const sets = d.miles.map((m, i) => m.set
+    ? `<span class="chip">${i + 1}: ${m.set.reps} ${m.set.kind === 'squat' ? 'squats' : 'swings'}</span>`
+    : `<span class="chip muted">${i + 1}: ${fmtTime(m.t)}</span>`).join('');
+  const squats = d.miles.filter((m) => m.set?.kind === 'squat').map((m) => m.set.reps);
+  return `
+    <section class="card">
+      <h2>Walking pad</h2>
+      <div class="row">
+        <div class="grow"><span class="big">${done}</span><span class="muted"> / ${target || '–'} mi</span>
+          <div class="small muted">${target ? (left ? `${fmtMins(minsLeft)} left at ${data.speed.toFixed(1)} mph${finish}` : 'Target hit') : 'No target today'}</div>
+        </div>
+        <button class="primary" data-act="add-mile" style="min-height:64px;padding:0 22px;font-size:18px">+1 mile</button>
+      </div>
+      ${target ? `<div class="bar"><i style="width:${pct(done, target)}%"></i></div>` : ''}
+      <div class="row" style="margin-top:8px">
+        <span class="small muted grow">Speed</span>
+        <button class="icon sm" data-act="speed-down" aria-label="Slower">−</button>
+        <span class="num" style="min-width:64px;text-align:center;font-weight:700">${data.speed.toFixed(1)} mph</span>
+        <button class="icon sm" data-act="speed-up" aria-label="Faster">+</button>
+      </div>
+      ${squats.length ? `<div class="small" style="margin-top:8px">Squat max: best <b>${Math.max(...squats)}</b> · total <b>${squats.reduce((a, b) => a + b, 0)}</b></div>` : ''}
+      ${done ? `<div class="chips">${sets}</div>
+        <div class="row" style="margin-top:8px"><button class="ghost sm" data-act="undo-mile">Remove last mile</button>${d.miles.length && !d.miles[done - 1].set ? '<button class="ghost sm" data-act="set-last">Add set to last</button>' : ''}</div>` : ''}
+    </section>`;
+}
+
+function trainingCard(key, d) {
+  const dow = dateOf(key).getDay();
+  const scheduled = SCHEDULE[dow];
+  const items = ui.showAll ? ['lift', 'zwift', 'dog'] : scheduled.filter((i) => i !== 'pad');
+  const tomorrowLift = SCHEDULE[(dow + 1) % 7].includes('lift');
+  const rows = items.map((id) => {
+    let label = ITEM_LABELS[id];
+    if (id === 'zwift' && dow === 6) label = 'Zwift (optional, longer)';
+    const on = !!d[id];
+    let extra = '';
+    if (id === 'zwift') {
+      if (tomorrowLift) extra += '<div class="sub small warn">Lift day tomorrow: keep it easy.</div>';
+      if (on) extra += `<div class="sub row" style="margin-top:6px"><input id="zwift-kj" type="number" inputmode="numeric" placeholder="kJ (≈ kcal)" value="${d.zwiftKj ?? ''}" style="max-width:180px"><span class="small muted">kJ ≈ kcal</span></div>`;
+    }
+    return `<button class="check${on ? ' on' : ''}" data-act="toggle" data-id="${id}" aria-pressed="${on}"><span class="box">${on ? '✓' : ''}</span><span class="grow">${label}</span></button>${extra}`;
+  }).join('');
+  return `
+    <section class="card">
+      <div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">Training</h2>
+        <button class="ghost sm" data-act="show-all">${ui.showAll ? 'Just today\'s plan' : 'Show all'}</button></div>
+      ${rows || '<p class="muted small">Nothing scheduled.</p>'}
+    </section>`;
+}
+
+function waterCard(d) {
+  return `
+    <section class="card">
+      <h2>Water</h2>
+      <div class="row">
+        <div class="grow"><span class="big">${d.water}</span><span class="muted"> / ${PLAN.waterTarget} oz</span></div>
+        <button class="icon ghost" data-act="water-down" aria-label="Remove ${PLAN.waterStep} oz">−</button>
+        <button class="primary" data-act="water-up" style="min-height:64px">+${PLAN.waterStep} oz</button>
+      </div>
+      <div class="bar water"><i style="width:${pct(d.water, PLAN.waterTarget)}%"></i></div>
+    </section>`;
+}
+
+function mealsCard(d) {
+  const t = totals(d);
+  const kcalScale = PLAN.kcalMax * 1.15;
+  const kcalCls = t.kcal > PLAN.kcalMax ? 'bad' : t.kcal >= PLAN.kcalMin ? 'good' : '';
+  const groups = Object.entries(PRESETS).map(([group, list]) => `
+    <div class="meal-group"><div class="small muted" style="margin-bottom:6px">${group}</div>
+      <div class="presets">${list.map((p, i) => `<button class="preset" data-act="preset" data-group="${esc(group)}" data-i="${i}"><span>${esc(p.name)}</span><small>${p.kcal} · ${p.protein}g</small></button>`).join('')}</div>
+    </div>`).join('');
+  const logged = d.meals.map((m, i) => `<li><span class="grow">${esc(m.name)}<br><span class="small muted">${fmtTime(m.t)} · ${m.kcal} kcal · ${m.protein} g</span></span><button class="icon sm ghost" data-act="del-meal" data-i="${i}" aria-label="Remove">×</button></li>`).join('');
+  return `
+    <section class="card">
+      <h2>Food</h2>
+      <div class="row"><span class="grow">Calories</span><span class="num ${kcalCls}"><b>${t.kcal}</b> <span class="muted">/ ${PLAN.kcalMin}–${PLAN.kcalMax}</span></span></div>
+      <div class="bar"><i style="width:${pct(t.kcal, kcalScale)}%;${t.kcal > PLAN.kcalMax ? 'background:var(--bad)' : ''}"></i>
+        <span class="zone" style="left:${pct(PLAN.kcalMin, kcalScale)}%;width:${pct(PLAN.kcalMax - PLAN.kcalMin, kcalScale)}%"></span></div>
+      <div class="row" style="margin-top:8px"><span class="grow">Protein</span><span class="num ${t.protein >= PLAN.proteinHit ? 'good' : ''}"><b>${t.protein}</b> <span class="muted">/ ${PLAN.proteinTarget} g</span></span></div>
+      <div class="bar protein"><i style="width:${pct(t.protein, PLAN.proteinTarget)}%"></i></div>
+      ${logged ? `<ul class="list">${logged}</ul>` : ''}
+      <div style="margin-top:14px">${groups}</div>
+      <div class="meal-group"><div class="small muted" style="margin-bottom:6px">Custom</div>
+        <input id="custom-name" placeholder="What (optional)" style="margin-bottom:8px">
+        <div class="row">
+          <input id="custom-kcal" type="number" inputmode="numeric" placeholder="kcal" class="grow">
+          <input id="custom-protein" type="number" inputmode="numeric" placeholder="protein g" class="grow">
+          <button class="primary" data-act="custom-meal">Add</button>
+        </div>
+      </div>
+    </section>`;
+}
+
+function askSet(key, index) {
+  let kind = SET_KINDS[0].id;
+  const roundNo = day(key).miles.slice(0, index).filter((m) => m.set?.kind === 'squat').length + 1;
+  sheet(`
+    <h2>Mile ${index + 1} logged. Quick set?</h2>
+    <div class="seg" style="margin-bottom:12px">${SET_KINDS.map((k, i) => `<button data-kind="${k.id}" aria-pressed="${i === 0}">${k.label}</button>`).join('')}</div>
+    <div class="small muted" id="set-hint" style="margin-bottom:6px">Squat round ${roundNo}</div>
+    <input id="set-reps" type="number" inputmode="numeric" placeholder="Reps" style="font-size:24px;margin-bottom:12px">
+    <div class="row"><button class="ghost grow" data-skip>Skip</button><button class="primary grow" data-save>Save set</button></div>`,
+  (el, close) => {
+    const reps = el.querySelector('#set-reps');
+    setTimeout(() => reps.focus(), 50);
+    el.querySelectorAll('[data-kind]').forEach((b) => b.onclick = () => {
+      kind = b.dataset.kind;
+      el.querySelectorAll('[data-kind]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      el.querySelector('#set-hint').textContent = kind === 'squat' ? `Squat round ${roundNo}` : 'Kettlebell swings';
+    });
+    el.querySelector('[data-skip]').onclick = close;
+    const doSave = () => {
+      const n = parseInt(reps.value, 10);
+      if (!(n > 0)) { reps.focus(); return; }
+      editDay(key, (d) => { if (d.miles[index]) d.miles[index].set = { kind, reps: n }; });
+      close();
+    };
+    el.querySelector('[data-save]').onclick = doSave;
+    reps.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSave(); });
+  });
+}
+
+/* ============================================================
+   4. Progress screen
+   ============================================================ */
+
+/** Least-squares slope (lb/day) and value at lastKey over the trailing 14 days, skipping week 1. */
+function trend() {
+  const all = weighIns();
+  if (!all.length) return null;
+  const firstKey = all[0].key;
+  const lastKey = todayKey();
+  const pts = all.filter((p) => daysBetween(firstKey, p.key) >= 7 && daysBetween(p.key, lastKey) < 14);
+  if (pts.length < 5) return { ready: false, need: Math.max(0, 7 - daysBetween(firstKey, lastKey)), pts: pts.length };
+  const xs = pts.map((p) => daysBetween(lastKey, p.key));
+  const ys = pts.map((p) => p.w);
+  const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const my = ys.reduce((a, b) => a + b, 0) / ys.length;
+  let num = 0, den = 0;
+  xs.forEach((x, i) => { num += (x - mx) * (ys[i] - my); den += (x - mx) ** 2; });
+  const slope = den ? num / den : 0;
+  const now = my + slope * (0 - mx);
+  return { ready: true, slope, now };
+}
+
+/** Current and best run of days passing test. keys: newest first. Today may still be in progress, so the current run can start at keys[1]. */
+function streak(test, keys) {
+  let best = 0, run = 0;
+  for (let j = keys.length - 1; j >= 0; j--) { run = test(keys[j]) ? run + 1 : 0; best = Math.max(best, run); }
+  let cur = 0, i = keys.length && !test(keys[0]) ? 1 : 0;
+  for (; i < keys.length && test(keys[i]); i++) cur++;
+  return { cur, best };
+}
+
+function renderProgress() {
+  const all = weighIns();
+  const tk = todayKey();
+  const tr = trend();
+  let projection = '<span class="muted">Log weigh-ins to see a projection.</span>';
+  if (tr && !tr.ready) {
+    projection = `<span class="muted">Projection starts after week 1 and a few more weigh-ins (${tr.pts}/5 counted so far).</span>`;
+  } else if (tr && tr.ready) {
+    const perWeek = tr.slope * 7;
+    if (tr.now <= PLAN.goalWeight) projection = `<b class="good">At or under ${PLAN.goalWeight} on trend.</b>`;
+    else if (tr.slope >= 0) projection = `<b class="warn">Not trending down</b> over the last 14 days (${perWeek >= 0 ? '+' : ''}${round1(perWeek)} lb/wk).`;
+    else {
+      const days = Math.ceil((tr.now - PLAN.goalWeight) / -tr.slope);
+      const eta = addDays(tk, days);
+      const pace = -perWeek;
+      const paceCls = pace > 2.5 ? 'warn' : pace >= 1.5 ? 'good' : '';
+      projection = `<div class="big">${fmtDay(eta, { month: 'short', day: 'numeric', year: 'numeric' })}</div>
+        <div class="small">Trend ${round1(tr.now)} lb · <span class="${paceCls}">${round1(pace)} lb/wk</span> (target 1.5–2.5) · ${Math.round(days / 7)} weeks out</div>`;
+    }
+  }
+
+  // Streak keys: every day from first data day to today, newest first.
+  const dataKeys = Object.keys(data.days).filter((k) => dayHasData(data.days[k])).sort();
+  const keys = [];
+  if (dataKeys.length) for (let k = tk; k >= dataKeys[0]; k = addDays(k, -1)) keys.push(k);
+  const logged = streak((k) => dayHasData(data.days[k]), keys);
+  const protein = streak((k) => totals(day(k)).protein >= PLAN.proteinHit, keys);
+  const weekdays = keys.filter(isWeekday);
+  const miles = streak((k) => day(k).miles.length >= PLAN.weekdayMiles, weekdays);
+  const weekMiles = keys.slice(0, 7).reduce((a, k) => a + day(k).miles.length, 0);
+
+  // Squat max history
+  const squatDays = Object.keys(data.days).sort().map((k) => ({ key: k, reps: day(k).miles.filter((m) => m.set?.kind === 'squat').map((m) => m.set.reps) })).filter((x) => x.reps.length);
+  const squatRows = squatDays.slice(-10).reverse().map((x) => `<tr><td>${fmtShort(x.key)}</td><td>${x.reps.join(' · ')}</td><td>${Math.max(...x.reps)}</td><td>${x.reps.reduce((a, b) => a + b, 0)}</td></tr>`).join('');
+  const bestSquat = squatDays.length ? Math.max(...squatDays.flatMap((x) => x.reps)) : null;
+
+  const waistKeys = Object.keys(data.waist).sort();
+  const hist = keys.slice(0, 30).map((k) => {
+    const d = day(k); const t = totals(d);
+    return `<tr data-day="${k}"><td>${fmtShort(k)}</td><td>${d.weight ?? ''}</td><td>${t.kcal || ''}</td><td>${t.protein || ''}</td><td>${d.water || ''}</td><td>${d.miles.length || ''}</td></tr>`;
+  }).join('');
+
+  return `
+    <section class="card note small">
+      The first 1–2 weeks are noisy: water flush, new-training soreness, creatine. Trust weekly averages over single days.
+    </section>
+    <section class="card">
+      <h2>Weight</h2>
+      ${all.length ? weightChart(all) : '<p class="muted">No weigh-ins yet.</p>'}
+      <div class="small muted" style="margin-top:6px">● weigh-in &nbsp; ━ 7-day avg &nbsp; ┅ goal ${PLAN.goalWeight}</div>
+    </section>
+    <section class="card">
+      <h2>Projected ${PLAN.goalWeight} date</h2>
+      ${projection}
+      <div class="small muted" style="margin-top:6px">Trailing 14-day trend, ignoring week 1.</div>
+    </section>
+    <section class="card">
+      <h2>Streaks</h2>
+      <div class="stats">
+        <div class="stat"><b>${logged.cur}</b><span>days logged<br>best ${logged.best}</span></div>
+        <div class="stat"><b>${protein.cur}</b><span>protein ${PLAN.proteinHit}g+<br>best ${protein.best}</span></div>
+        <div class="stat"><b>${miles.cur}</b><span>weekdays at ${PLAN.weekdayMiles} mi<br>best ${miles.best}</span></div>
+      </div>
+      <div class="small muted" style="margin-top:8px">${weekMiles} pad miles in the last 7 days.</div>
+    </section>
+    <section class="card">
+      <h2>Squat max</h2>
+      ${squatDays.length ? `<div class="small" style="margin-bottom:6px">Best ever: <b>${bestSquat}</b></div>
+        <table class="hist"><tr><th>Day</th><th>Rounds</th><th>Best</th><th>Total</th></tr>${squatRows}</table>`
+        : '<p class="muted small">Log a squat set after a mile to see it here.</p>'}
+    </section>
+    <section class="card">
+      <h2>Waist (at belly button)</h2>
+      <div class="row">
+        <input id="waist-in" class="grow" type="number" inputmode="decimal" step="0.1" placeholder="inches">
+        <button class="primary" data-act="save-waist">Save</button>
+      </div>
+      ${waistKeys.length ? `<div style="margin-top:10px">${lineChart(waistKeys.map((k) => ({ key: k, v: data.waist[k] })), { height: 120 })}</div>
+        <ul class="list">${waistKeys.slice(-6).reverse().map((k) => `<li><span class="grow">${fmtShort(k)}</span><b class="num">${data.waist[k]}"</b><button class="icon sm ghost" data-act="del-waist" data-key="${k}" aria-label="Remove">×</button></li>`).join('')}</ul>`
+        : '<p class="muted small">Once a week, same time of day.</p>'}
+    </section>
+    <section class="card">
+      <h2>History</h2>
+      ${hist ? `<table class="hist"><tr><th>Day</th><th>lb</th><th>kcal</th><th>prot</th><th>oz</th><th>mi</th></tr>${hist}</table>
+        <div class="small muted" style="margin-top:6px">Tap a day to open it.</div>` : '<p class="muted small">Nothing logged yet.</p>'}
+    </section>`;
+}
+
+function weightChart(points) {
+  const series = points.map((p) => ({ key: p.key, v: p.w, avg: avgWeight(p.key) }));
+  return lineChart(series, { height: 220, goal: PLAN.goalWeight, dots: true, avg: true });
+}
+
+/** Small dependency-free SVG chart. series: [{key, v, avg?}] sorted by key. */
+function lineChart(series, { height = 200, goal = null, dots = false, avg = false } = {}) {
+  const W = 340, H = height, L = 34, R = 8, T = 10, B = 22;
+  const first = series[0].key, last = series[series.length - 1].key;
+  const span = Math.max(1, daysBetween(first, last));
+  const vals = series.map((s) => s.v).concat(goal != null ? [goal] : []);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const padY = Math.max(1, (hi - lo) * 0.08); lo -= padY; hi += padY;
+  const x = (k) => L + (daysBetween(first, k) / span) * (W - L - R);
+  const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const ticks = 4;
+  let g = '';
+  for (let i = 0; i <= ticks; i++) {
+    const v = lo + (i / ticks) * (hi - lo);
+    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end">${hi - lo < 8 ? v.toFixed(1) : Math.round(v)}</text>`;
+  }
+  g += `<text x="${L}" y="${H - 4}">${fmtShort(first)}</text>`;
+  if (span > 0 && first !== last) g += `<text x="${W - R}" y="${H - 4}" text-anchor="end">${fmtShort(last)}</text>`;
+  if (goal != null) g += `<line x1="${L}" x2="${W - R}" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--accent)" stroke-dasharray="5 4" stroke-width="1.5"/>`;
+  const line = (key) => series.filter((s) => s[key] != null).map((s, i) => `${i ? 'L' : 'M'}${x(s.key).toFixed(1)},${y(s[key]).toFixed(1)}`).join('');
+  if (avg) g += `<path d="${line('avg')}" fill="none" stroke="var(--text)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  else g += `<path d="${line('v')}" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round"/>`;
+  if (dots || !avg) g += series.map((s) => `<circle cx="${x(s.key).toFixed(1)}" cy="${y(s.v).toFixed(1)}" r="3" fill="var(--water)"/>`).join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart">${g}</svg>`;
+}
+
+/* ============================================================
+   5. Backup screen
+   ============================================================ */
+function renderBackup() {
+  const n = Object.keys(data.days).filter((k) => dayHasData(data.days[k])).length;
+  return `
+    <section class="card">
+      <h2>Backup</h2>
+      <p class="small muted" style="margin-top:0">Everything is stored only in this browser (${n} day${n === 1 ? '' : 's'} logged). Export now and then, and import on another device to move it over.</p>
+      <div class="row wrap">
+        <button class="primary grow" data-act="export">Export JSON</button>
+        <button class="grow" data-act="copy">Copy JSON</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Import</h2>
+      <p class="small muted" style="margin-top:0">Replaces what's in this browser with the backup.</p>
+      <input type="file" id="import-file" accept="application/json,.json" style="padding:12px">
+      <textarea id="import-text" placeholder="…or paste JSON here" style="margin-top:8px"></textarea>
+      <button class="primary" data-act="import-text" style="width:100%;margin-top:8px">Import pasted JSON</button>
+    </section>`;
+}
+
+function exportName() { return `daily-backup-${todayKey()}.json`; }
+function doImport(text) {
+  let next;
+  try { next = normalize(JSON.parse(text)); } catch (e) { toast('That isn\'t a valid backup.'); return; }
+  const n = Object.keys(next.days).length;
+  if (!confirm(`Replace this browser's data with the backup (${n} days)?`)) return;
+  const before = data;
+  data = next; save(); render();
+  toast(`Imported ${n} days.`, () => { data = before; save(); render(); });
+}
+
+/* ============================================================
+   Events
+   ============================================================ */
+document.querySelector('nav.tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-tab]');
+  if (!b) return;
+  ui.tab = b.dataset.tab;
+  render();
+  window.scrollTo(0, 0);
+});
+
+app.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act], tr[data-day]');
+  if (!b) return;
+  if (b.matches('tr[data-day]')) { ui.viewKey = b.dataset.day; ui.followToday = ui.viewKey === todayKey(); ui.tab = 'today'; render(); window.scrollTo(0, 0); return; }
+  const key = ui.viewKey;
+  switch (b.dataset.act) {
+    case 'prev': ui.viewKey = addDays(key, -1); ui.followToday = false; render(); break;
+    case 'next': if (key < todayKey()) { ui.viewKey = addDays(key, 1); ui.followToday = ui.viewKey === todayKey(); render(); } break;
+    case 'go-today': ui.viewKey = todayKey(); ui.followToday = true; render(); break;
+    case 'save-weight': {
+      const v = parseFloat(document.getElementById('weight-in').value);
+      editDay(key, (d) => { d.weight = v > 0 ? round1(v) : null; });
+      toast(v > 0 ? `Saved ${round1(v)} lb` : 'Weight cleared');
+      break;
+    }
+    case 'add-mile': {
+      let idx;
+      editDay(key, (d) => { d.miles.push({ t: Date.now(), set: null }); idx = d.miles.length - 1; });
+      askSet(key, idx);
+      break;
+    }
+    case 'set-last': askSet(key, day(key).miles.length - 1); break;
+    case 'undo-mile': editDay(key, (d) => { d.miles.pop(); }); break;
+    case 'speed-down': data.speed = clampSpeed(data.speed - 0.1); save(); render(); break;
+    case 'speed-up': data.speed = clampSpeed(data.speed + 0.1); save(); render(); break;
+    case 'show-all': ui.showAll = !ui.showAll; render(); break;
+    case 'toggle': editDay(key, (d) => { d[b.dataset.id] = !d[b.dataset.id]; }); break;
+    case 'water-up': editDay(key, (d) => { d.water = Math.min(PLAN.waterTarget, d.water + PLAN.waterStep); }); break;
+    case 'water-down': editDay(key, (d) => { d.water = Math.max(0, d.water - PLAN.waterStep); }); break;
+    case 'preset': {
+      const p = PRESETS[b.dataset.group][+b.dataset.i];
+      addMeal(key, p);
+      break;
+    }
+    case 'custom-meal': {
+      const kcal = parseInt(document.getElementById('custom-kcal').value, 10) || 0;
+      const protein = parseInt(document.getElementById('custom-protein').value, 10) || 0;
+      if (!kcal && !protein) { document.getElementById('custom-kcal').focus(); break; }
+      const name = document.getElementById('custom-name').value.trim() || 'Custom';
+      addMeal(key, { name, kcal, protein });
+      break;
+    }
+    case 'del-meal': {
+      const i = +b.dataset.i; let removed;
+      editDay(key, (d) => { removed = d.meals.splice(i, 1)[0]; });
+      toast(`Removed ${removed.name}`, () => editDay(key, (d) => { d.meals.splice(i, 0, removed); }));
+      break;
+    }
+    case 'save-waist': {
+      const v = parseFloat(document.getElementById('waist-in').value);
+      if (!(v > 0)) break;
+      data.waist[todayKey()] = round1(v); save(); render();
+      toast(`Saved ${round1(v)}" waist`);
+      break;
+    }
+    case 'del-waist': delete data.waist[b.dataset.key]; save(); render(); break;
+    case 'export': {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = exportName();
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      break;
+    }
+    case 'copy':
+      navigator.clipboard.writeText(JSON.stringify(data)).then(() => toast('Copied backup JSON'), () => toast('Copy failed, use Export'));
+      break;
+    case 'import-text': doImport(document.getElementById('import-text').value); break;
+  }
+});
+
+function addMeal(key, p) {
+  editDay(key, (d) => { d.meals.push({ t: Date.now(), name: p.name, kcal: p.kcal, protein: p.protein }); });
+  toast(`Added ${p.name}`, () => editDay(key, (d) => { d.meals.pop(); }));
+}
+
+app.addEventListener('change', (e) => {
+  if (e.target.id === 'zwift-kj') {
+    const v = parseInt(e.target.value, 10);
+    editDay(ui.viewKey, (d) => { d.zwiftKj = v > 0 ? v : null; });
+  } else if (e.target.id === 'import-file' && e.target.files[0]) {
+    e.target.files[0].text().then(doImport);
+  }
+});
+app.addEventListener('input', (e) => {
+  if (e.target.id === 'note') {
+    // Save without re-rendering so typing isn't interrupted.
+    const d = data.days[ui.viewKey] || (data.days[ui.viewKey] = blankDay());
+    d.note = e.target.value; save();
+  }
+});
+app.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 'weight-in') app.querySelector('[data-act="save-weight"]').click();
+  if (e.target.id === 'waist-in') app.querySelector('[data-act="save-waist"]').click();
+  if (e.target.id === 'custom-protein') app.querySelector('[data-act="custom-meal"]').click();
+});
+
+// Roll over to the new day at local midnight (and when coming back to the tab).
+let lastToday = todayKey();
+function checkDay() {
+  const now = todayKey();
+  if (now !== lastToday) {
+    lastToday = now;
+    if (ui.followToday) { ui.viewKey = now; render(); }
+  } else if (ui.tab === 'today' && ui.viewKey === now && !document.querySelector('.scrim') && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+    render(); // refresh the "done by" time
+  }
+}
+setInterval(checkDay, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
+// Another tab or window changed the data.
+window.addEventListener('storage', (e) => { if (e.key === STORE_KEY) { data = load(); render(); } });
+
+render();
+</script>
+</body>
+</html>
