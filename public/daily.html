@@ -249,8 +249,15 @@ function normalize(d) {
   }
   return out;
 }
+let saveFailed = false;
 function save() {
-  localStorage.setItem(STORE_KEY, JSON.stringify(data));
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(data));
+    saveFailed = false;
+  } catch (e) {
+    console.error(e);
+    saveFailed = true;
+  }
 }
 
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -266,6 +273,7 @@ function fmtMins(m) { m = Math.round(m); const h = Math.floor(m / 60); return h 
 const round1 = (n) => Math.round(n * 10) / 10;
 function clampSpeed(s) { return Math.min(PLAN.speedMax, Math.max(PLAN.speedMin, round1(s))); }
 
+const storageOk = (() => { try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); return true; } catch (e) { return false; } })();
 let data = load();
 
 function day(key) { return data.days[key] || blankDay(); }
@@ -308,7 +316,8 @@ function pct(v, max) { return Math.max(0, Math.min(100, (v / max) * 100)); }
 function render() {
   document.querySelectorAll('nav.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === ui.tab)));
   const focused = document.activeElement && document.activeElement.id;
-  app.innerHTML = ui.tab === 'today' ? renderToday() : ui.tab === 'progress' ? renderProgress() : renderBackup();
+  const warn = saveFailed || !storageOk ? '<section class="card note small"><b>This view can\'t save.</b> Your entries will be lost when you close it. Open the page directly in Safari or Chrome (calebs.garden/daily) instead of inside another app\'s preview.</section>' : '';
+  app.innerHTML = warn + (ui.tab === 'today' ? renderToday() : ui.tab === 'progress' ? renderProgress() : renderBackup());
   if (focused && focused !== 'weight-in') document.getElementById(focused)?.focus();
 }
 
@@ -761,20 +770,77 @@ function renderBackup() {
         <button class="primary grow" data-act="export">Export JSON</button>
         <button class="grow" data-act="copy">Copy JSON</button>
       </div>
+      <button class="ghost sm" data-act="show-text" style="width:100%;margin-top:8px">Show backup as text</button>
     </section>
     <section class="card">
       <h2>Import</h2>
       <p class="small muted" style="margin-top:0">Replaces what's in this browser with the backup.</p>
-      <input type="file" id="import-file" accept="application/json,.json" style="padding:12px">
+      <input type="file" id="import-file" style="padding:12px">
       <textarea id="import-text" placeholder="…or paste JSON here" style="margin-top:8px"></textarea>
       <button class="primary" data-act="import-text" style="width:100%;margin-top:8px">Import pasted JSON</button>
     </section>`;
 }
 
 function exportName() { return `daily-backup-${todayKey()}.json`; }
+
+/** Phones: share sheet (Save to Files, AirDrop, Mail). Laptops: a download. Anything blocked: the text box. */
+async function exportBackup() {
+  const text = JSON.stringify(data, null, 2);
+  try {
+    const file = new File([text], exportName(), { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: exportName() });
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return; // closed the share sheet
+  }
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = exportName();
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Backup downloaded');
+  } catch (e) {
+    showBackupText();
+  }
+}
+
+async function copyBackup() {
+  const text = JSON.stringify(data);
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Copied backup JSON');
+    return;
+  } catch (e) { /* fall through */ }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  ta.remove();
+  if (ok) toast('Copied backup JSON'); else showBackupText();
+}
+
+/** Last resort that always works: the JSON in a box, selected, to copy by hand. */
+function showBackupText() {
+  const text = JSON.stringify(data);
+  sheet(`<h2>Backup text</h2>
+    <p class="small muted" style="margin-top:0">Copy all of this and keep it somewhere safe (Notes, an email to yourself). Paste it into Import to restore.</p>
+    <textarea id="backup-text" readonly style="min-height:220px;font-size:12px;font-family:ui-monospace,monospace">${esc(text)}</textarea>
+    <div class="row" style="margin-top:10px"><button class="grow" data-select>Select all</button><button class="primary grow" data-close>Done</button></div>`,
+  (el, close) => {
+    const ta = el.querySelector('#backup-text');
+    const select = () => { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); };
+    el.querySelector('[data-select]').onclick = select;
+    el.querySelector('[data-close]').onclick = close;
+    setTimeout(select, 50);
+  });
+}
 function doImport(text) {
   let next;
-  try { next = normalize(JSON.parse(text)); } catch (e) { toast('That isn\'t a valid backup.'); return; }
+  try { next = normalize(JSON.parse(text.replace(/^\uFEFF/, '').trim())); } catch (e) { toast('That isn\'t a valid backup file.'); return; }
   const n = Object.keys(next.days).length;
   if (!confirm(`Replace this browser's data with the backup (${n} days)?`)) return;
   const before = data;
@@ -870,17 +936,9 @@ app.addEventListener('click', (e) => {
       break;
     }
     case 'del-waist': delete data.waist[b.dataset.key]; save(); render(); break;
-    case 'export': {
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = exportName();
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      break;
-    }
-    case 'copy':
-      navigator.clipboard.writeText(JSON.stringify(data)).then(() => toast('Copied backup JSON'), () => toast('Copy failed, use Export'));
-      break;
+    case 'export': exportBackup(); break;
+    case 'copy': copyBackup(); break;
+    case 'show-text': showBackupText(); break;
     case 'import-text': doImport(document.getElementById('import-text').value); break;
   }
 });
@@ -895,7 +953,11 @@ app.addEventListener('change', (e) => {
     const v = parseInt(e.target.value, 10);
     editDay(ui.viewKey, (d) => { d.zwiftKj = v > 0 ? v : null; });
   } else if (e.target.id === 'import-file' && e.target.files[0]) {
-    e.target.files[0].text().then(doImport);
+    // No accept= filter: iPhone Files greys out .json when one is set. FileReader works on older Safari too.
+    const input = e.target, reader = new FileReader();
+    reader.onload = () => { doImport(String(reader.result || '')); input.value = ''; };
+    reader.onerror = () => { toast('Couldn\'t read that file. Try pasting it instead.'); input.value = ''; };
+    reader.readAsText(input.files[0]);
   }
 });
 app.addEventListener('input', (e) => {
