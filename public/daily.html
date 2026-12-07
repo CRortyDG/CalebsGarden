@@ -170,6 +170,8 @@ const PLAN = {
   speedDefault: 2.5,
   speedMin: 2.0,
   speedMax: 3.0,
+  segments: [0.25, 0.5, 1, 1.5, 2], // walking pad distance per tap (miles between sets)
+  segmentDefault: 1,
 };
 
 const PRESETS = {
@@ -218,7 +220,7 @@ const ITEM_LABELS = {
 const STORE_KEY = 'daily-tracker-v1';
 
 function blankData() {
-  return { version: 1, speed: PLAN.speedDefault, days: {}, waist: {} };
+  return { version: 1, speed: PLAN.speedDefault, segment: PLAN.segmentDefault, days: {}, waist: {} };
 }
 function blankDay() {
   return { weight: null, miles: [], lift: false, dog: false, zwift: false, zwiftKj: null, water: 0, meals: [], lifts: [], note: '' };
@@ -238,10 +240,12 @@ function normalize(d) {
   if (!d || typeof d !== 'object' || typeof d.days !== 'object') throw new Error('Not a tracker backup');
   const out = blankData();
   out.speed = clampSpeed(Number(d.speed) || PLAN.speedDefault);
+  out.segment = PLAN.segments.includes(Number(d.segment)) ? Number(d.segment) : PLAN.segmentDefault;
   for (const [k, v] of Object.entries(d.days || {})) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
     const dd = Object.assign(blankDay(), v);
     dd.lifts = Array.isArray(dd.lifts) ? dd.lifts.filter((x) => x && x.name).map((x) => ({ name: String(x.name), sets: (x.sets || []).map((st) => ({ w: Number(st.w) || 0, r: Number(st.r) || 0 })) })) : [];
+    dd.miles = (Array.isArray(dd.miles) ? dd.miles : []).map((m) => ({ t: Number(m.t) || 0, mi: Number(m.mi) > 0 ? Number(m.mi) : 1, set: m.set || null }));
     out.days[k] = dd;
   }
   for (const [k, v] of Object.entries(d.waist || {})) {
@@ -285,6 +289,10 @@ function editDay(key, fn) {
 }
 function isWeekday(key) { const w = dateOf(key).getDay(); return w >= 1 && w <= 5; }
 function milesTarget(key) { return isWeekday(key) ? PLAN.weekdayMiles : 0; }
+/** Walking pad miles for a day (each tap logs its own distance; older entries are 1 mile). */
+function padMiles(d) { return Math.round(d.miles.reduce((a, m) => a + (m.mi || 1), 0) * 100) / 100; }
+const fmtMi = (n) => ({ 0.25: '¼', 0.5: '½', 0.75: '¾', 1.5: '1½' }[n] || String(n));
+
 function dayHasData(d) {
   return !!d && (d.weight != null || d.miles.length || d.lift || d.lifts.length || d.dog || d.zwift || d.water || d.meals.length || (d.note || '').trim());
 }
@@ -389,15 +397,21 @@ function weighCard(key, d) {
 }
 
 function padCard(key, d) {
-  const done = d.miles.length;
+  const done = padMiles(d);
+  const seg = data.segment;
   const target = milesTarget(key);
   const left = Math.max(0, target - done);
   const minsLeft = left * (60 / data.speed);
   const isToday = key === todayKey();
   const finish = isToday && left ? ` · done ~${fmtTime(Date.now() + minsLeft * 60000)}` : '';
-  const sets = d.miles.map((m, i) => m.set
-    ? `<span class="chip">${i + 1}: ${m.set.reps} ${m.set.kind === 'squat' ? 'squats' : 'swings'}</span>`
-    : `<span class="chip muted">${i + 1}: ${fmtTime(m.t)}</span>`).join('');
+  let run = 0;
+  const sets = d.miles.map((m) => {
+    run += m.mi || 1;
+    const at = `${fmtMi(Math.round(run * 100) / 100)} mi`;
+    return m.set
+      ? `<span class="chip">${at}: ${m.set.reps} ${m.set.kind === 'squat' ? 'squats' : 'swings'}</span>`
+      : `<span class="chip muted">${at}: ${fmtTime(m.t)}</span>`;
+  }).join('');
   const squats = d.miles.filter((m) => m.set?.kind === 'squat').map((m) => m.set.reps);
   return `
     <section class="card">
@@ -406,9 +420,13 @@ function padCard(key, d) {
         <div class="grow"><span class="big">${done}</span><span class="muted"> / ${target || '–'} mi</span>
           <div class="small muted">${target ? (left ? `${fmtMins(minsLeft)} left at ${data.speed.toFixed(1)} mph${finish}` : 'Target hit') : 'No target today'}</div>
         </div>
-        <button class="primary" data-act="add-mile" style="min-height:64px;padding:0 22px;font-size:18px">+1 mile</button>
+        <button class="primary" data-act="add-mile" style="min-height:64px;padding:0 22px;font-size:18px">+${fmtMi(seg)} mi</button>
       </div>
       ${target ? `<div class="bar"><i style="width:${pct(done, target)}%"></i></div>` : ''}
+      <div class="row" style="margin-top:8px">
+        <span class="small muted grow">Set every</span>
+        <div class="seg">${PLAN.segments.map((n) => `<button class="sm" data-act="segment" data-mi="${n}" aria-pressed="${n === seg}">${fmtMi(n)}</button>`).join('')}</div>
+      </div>
       <div class="row" style="margin-top:8px">
         <span class="small muted grow">Speed</span>
         <button class="icon sm" data-act="speed-down" aria-label="Slower">−</button>
@@ -417,7 +435,7 @@ function padCard(key, d) {
       </div>
       ${squats.length ? `<div class="small" style="margin-top:8px">Squat max: best <b>${Math.max(...squats)}</b> · total <b>${squats.reduce((a, b) => a + b, 0)}</b></div>` : ''}
       ${done ? `<div class="chips">${sets}</div>
-        <div class="row" style="margin-top:8px"><button class="ghost sm" data-act="undo-mile">Remove last mile</button>${d.miles.length && !d.miles[done - 1].set ? '<button class="ghost sm" data-act="set-last">Add set to last</button>' : ''}</div>` : ''}
+        <div class="row" style="margin-top:8px"><button class="ghost sm" data-act="undo-mile">Remove last</button>${d.miles.length && !d.miles[d.miles.length - 1].set ? '<button class="ghost sm" data-act="set-last">Add set to last</button>' : ''}</div>` : ''}
     </section>`;
 }
 
@@ -561,7 +579,7 @@ function askSet(key, index) {
   let kind = SET_KINDS[0].id;
   const roundNo = day(key).miles.slice(0, index).filter((m) => m.set?.kind === 'squat').length + 1;
   sheet(`
-    <h2>Mile ${index + 1} logged. Quick set?</h2>
+    <h2>${fmtMi(padMiles({ miles: day(key).miles.slice(0, index + 1) }))} mi logged. Quick set?</h2>
     <div class="seg" style="margin-bottom:12px">${SET_KINDS.map((k, i) => `<button data-kind="${k.id}" aria-pressed="${i === 0}">${k.label}</button>`).join('')}</div>
     <div class="small muted" id="set-hint" style="margin-bottom:6px">Squat round ${roundNo}</div>
     <input id="set-reps" type="number" inputmode="numeric" placeholder="Reps" style="font-size:24px;margin-bottom:12px">
@@ -646,8 +664,8 @@ function renderProgress() {
   const logged = streak((k) => dayHasData(data.days[k]), keys);
   const protein = streak((k) => totals(day(k)).protein >= PLAN.proteinHit, keys);
   const weekdays = keys.filter(isWeekday);
-  const miles = streak((k) => day(k).miles.length >= PLAN.weekdayMiles, weekdays);
-  const weekMiles = keys.slice(0, 7).reduce((a, k) => a + day(k).miles.length, 0);
+  const miles = streak((k) => padMiles(day(k)) >= PLAN.weekdayMiles, weekdays);
+  const weekMiles = Math.round(keys.slice(0, 7).reduce((a, k) => a + padMiles(day(k)), 0) * 10) / 10;
 
   // Squat max history
   const squatDays = Object.keys(data.days).sort().map((k) => ({ key: k, reps: day(k).miles.filter((m) => m.set?.kind === 'squat').map((m) => m.set.reps) })).filter((x) => x.reps.length);
@@ -657,7 +675,7 @@ function renderProgress() {
   const waistKeys = Object.keys(data.waist).sort();
   const hist = keys.slice(0, 30).map((k) => {
     const d = day(k); const t = totals(d);
-    return `<tr data-day="${k}"><td>${fmtShort(k)}</td><td>${d.weight ?? ''}</td><td>${t.kcal || ''}</td><td>${t.protein || ''}</td><td>${d.water || ''}</td><td>${d.miles.length || ''}</td></tr>`;
+    return `<tr data-day="${k}"><td>${fmtShort(k)}</td><td>${d.weight ?? ''}</td><td>${t.kcal || ''}</td><td>${t.protein || ''}</td><td>${d.water || ''}</td><td>${padMiles(d) || ''}</td></tr>`;
   }).join('');
 
   return `
@@ -876,13 +894,14 @@ app.addEventListener('click', (e) => {
     }
     case 'add-mile': {
       let idx;
-      editDay(key, (d) => { d.miles.push({ t: Date.now(), set: null }); idx = d.miles.length - 1; });
+      editDay(key, (d) => { d.miles.push({ t: Date.now(), mi: data.segment, set: null }); idx = d.miles.length - 1; });
       askSet(key, idx);
       break;
     }
     case 'set-last': askSet(key, day(key).miles.length - 1); break;
     case 'undo-mile': editDay(key, (d) => { d.miles.pop(); }); break;
     case 'speed-down': data.speed = clampSpeed(data.speed - 0.1); save(); render(); break;
+    case 'segment': data.segment = Number(b.dataset.mi); save(); render(); break;
     case 'speed-up': data.speed = clampSpeed(data.speed + 0.1); save(); render(); break;
     case 'show-all': ui.showAll = !ui.showAll; render(); break;
     case 'toggle': editDay(key, (d) => { d[b.dataset.id] = !d[b.dataset.id]; }); break;
