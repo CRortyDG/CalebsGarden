@@ -138,6 +138,10 @@
   table.hist th:first-child, table.hist td:first-child { text-align: left; }
   table.hist tr[data-day] { cursor: pointer; }
   .note { border-left: 3px solid var(--warn); }
+  .sub.lift-log { padding-left: 0; margin-top: 8px; }
+  .lift-ex { background: var(--card-2); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
+  .lift-ex input { min-height: 46px; background: var(--bg); }
+  .chip.good { color: var(--accent); }
 </style>
 </head>
 <body>
@@ -217,7 +221,7 @@ function blankData() {
   return { version: 1, speed: PLAN.speedDefault, days: {}, waist: {} };
 }
 function blankDay() {
-  return { weight: null, miles: [], lift: false, dog: false, zwift: false, zwiftKj: null, water: 0, meals: [], note: '' };
+  return { weight: null, miles: [], lift: false, dog: false, zwift: false, zwiftKj: null, water: 0, meals: [], lifts: [], note: '' };
 }
 
 function load() {
@@ -236,7 +240,9 @@ function normalize(d) {
   out.speed = clampSpeed(Number(d.speed) || PLAN.speedDefault);
   for (const [k, v] of Object.entries(d.days || {})) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
-    out.days[k] = Object.assign(blankDay(), v);
+    const dd = Object.assign(blankDay(), v);
+    dd.lifts = Array.isArray(dd.lifts) ? dd.lifts.filter((x) => x && x.name).map((x) => ({ name: String(x.name), sets: (x.sets || []).map((st) => ({ w: Number(st.w) || 0, r: Number(st.r) || 0 })) })) : [];
+    out.days[k] = dd;
   }
   for (const [k, v] of Object.entries(d.waist || {})) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number(v) > 0) out.waist[k] = Number(v);
@@ -272,7 +278,7 @@ function editDay(key, fn) {
 function isWeekday(key) { const w = dateOf(key).getDay(); return w >= 1 && w <= 5; }
 function milesTarget(key) { return isWeekday(key) ? PLAN.weekdayMiles : 0; }
 function dayHasData(d) {
-  return !!d && (d.weight != null || d.miles.length || d.lift || d.dog || d.zwift || d.water || d.meals.length || (d.note || '').trim());
+  return !!d && (d.weight != null || d.miles.length || d.lift || d.lifts.length || d.dog || d.zwift || d.water || d.meals.length || (d.note || '').trim());
 }
 function totals(d) {
   return d.meals.reduce((t, m) => ({ kcal: t.kcal + m.kcal, protein: t.protein + m.protein }), { kcal: 0, protein: 0 });
@@ -416,6 +422,7 @@ function trainingCard(key, d) {
     if (id === 'zwift' && dow === 6) label = 'Zwift (optional, longer)';
     const on = !!d[id];
     let extra = '';
+    if (id === 'lift' && (on || d.lifts.length)) extra += liftLog(key, d);
     if (id === 'zwift') {
       if (tomorrowLift) extra += '<div class="sub small warn">Lift day tomorrow: keep it easy.</div>';
       if (on) extra += `<div class="sub row" style="margin-top:6px"><input id="zwift-kj" type="number" inputmode="numeric" placeholder="kJ (≈ kcal)" value="${d.zwiftKj ?? ''}" style="max-width:180px"><span class="small muted">kJ ≈ kcal</span></div>`;
@@ -428,6 +435,74 @@ function trainingCard(key, d) {
         <button class="ghost sm" data-act="show-all">${ui.showAll ? 'Just today\'s plan' : 'Show all'}</button></div>
       ${rows || '<p class="muted small">Nothing scheduled.</p>'}
     </section>`;
+}
+
+/* ---- Lift log (progressive overload) ---- */
+
+/** Every logged session of an exercise before beforeKey, newest first. */
+function liftHistory(name, beforeKey = '9999-99-99') {
+  const n = name.toLowerCase();
+  return Object.keys(data.days).filter((k) => k < beforeKey).sort().reverse()
+    .map((k) => ({ key: k, ex: data.days[k].lifts.find((x) => x.name.toLowerCase() === n) }))
+    .filter((x) => x.ex && x.ex.sets.some((st) => st.r > 0));
+}
+function liftNames() {
+  const seen = new Map();
+  Object.keys(data.days).sort().forEach((k) => data.days[k].lifts.forEach((x) => seen.set(x.name.toLowerCase(), x.name)));
+  return [...seen.values()].sort();
+}
+const e1rm = (st) => st.r > 0 ? st.w * (1 + st.r / 30) : 0; // Epley estimate
+function topSet(sets) { return sets.reduce((best, st) => (e1rm(st) > e1rm(best) ? st : best), { w: 0, r: 0 }); }
+const fmtSets = (sets) => sets.filter((st) => st.r > 0).map((st) => `${st.w}×${st.r}`).join(', ');
+const volume = (sets) => sets.reduce((a, st) => a + st.w * st.r, 0);
+/** +1 heavier best set (or same best set with more total work), -1 worse, 0 same. */
+function overload(sets, prevSets) {
+  const d = e1rm(topSet(sets)) - e1rm(topSet(prevSets));
+  if (Math.abs(d) > 0.01) return Math.sign(d);
+  return Math.sign(volume(sets) - volume(prevSets));
+}
+function lastLiftDay(beforeKey) {
+  return Object.keys(data.days).filter((k) => k < beforeKey && data.days[k].lifts.length).sort().pop() || null;
+}
+
+function liftLog(key, d) {
+  const exs = d.lifts.map((ex, ei) => {
+    const prev = liftHistory(ex.name, key)[0];
+    const beat = prev && overload(ex.sets, prev.ex.sets) > 0;
+    const sets = ex.sets.map((st, si) => `
+      <div class="row" style="margin-top:6px">
+        <span class="small muted" style="width:22px">${si + 1}</span>
+        <input id="lw-${ei}-${si}" data-lift="${ei}" data-set="${si}" data-f="w" type="number" inputmode="decimal" step="2.5" placeholder="lb" value="${st.w || ''}" class="grow">
+        <span class="muted">×</span>
+        <input id="lr-${ei}-${si}" data-lift="${ei}" data-set="${si}" data-f="r" type="number" inputmode="numeric" placeholder="reps" value="${st.r || ''}" class="grow">
+        <button class="icon sm ghost" data-act="del-set" data-lift="${ei}" data-set="${si}" aria-label="Remove set">×</button>
+      </div>`).join('');
+    return `
+      <div class="lift-ex">
+        <div class="row"><b class="grow">${esc(ex.name)}</b>${beat ? '<span class="chip good">↑ beat last time</span>' : ''}<button class="icon sm ghost" data-act="del-lift" data-lift="${ei}" aria-label="Remove exercise">×</button></div>
+        <div class="small muted">${prev ? `Last (${fmtShort(prev.key)}): ${fmtSets(prev.ex.sets)}` : 'First time logged'}</div>
+        ${sets}
+        <button class="sm" data-act="add-set" data-lift="${ei}" style="margin-top:8px">+ Set</button>
+      </div>`;
+  }).join('');
+  const last = lastLiftDay(key);
+  const names = liftNames();
+  return `
+    <div class="sub lift-log">
+      ${exs}
+      <div class="row" style="margin-top:10px">
+        <input id="lift-name" list="lift-names" placeholder="Exercise (e.g. Squat)" class="grow">
+        <button class="primary sm" data-act="add-lift">Add</button>
+      </div>
+      <datalist id="lift-names">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+      ${!d.lifts.length && last ? `<button class="sm" data-act="repeat-lift" style="margin-top:8px;width:100%">Repeat ${fmtDay(last, { weekday: 'short' })} ${fmtShort(last)} (${data.days[last].lifts.map((x) => esc(x.name)).join(', ')})</button>` : ''}
+    </div>`;
+}
+
+/** New exercise entry, sets pre-filled from last time so you only bump what went up. */
+function exerciseFromLast(name, key) {
+  const prev = liftHistory(name, key)[0];
+  return { name, sets: prev ? prev.ex.sets.map((st) => ({ ...st })) : [{ w: 0, r: 0 }] };
 }
 
 function waterCard(d) {
@@ -599,6 +674,7 @@ function renderProgress() {
       </div>
       <div class="small muted" style="margin-top:8px">${weekMiles} pad miles in the last 7 days.</div>
     </section>
+    ${liftProgress()}
     <section class="card">
       <h2>Squat max</h2>
       ${squatDays.length ? `<div class="small" style="margin-bottom:6px">Best ever: <b>${bestSquat}</b></div>
@@ -620,6 +696,25 @@ function renderProgress() {
       ${hist ? `<table class="hist"><tr><th>Day</th><th>lb</th><th>kcal</th><th>prot</th><th>oz</th><th>mi</th></tr>${hist}</table>
         <div class="small muted" style="margin-top:6px">Tap a day to open it.</div>` : '<p class="muted small">Nothing logged yet.</p>'}
     </section>`;
+}
+
+function liftProgress() {
+  const names = liftNames();
+  if (!names.length) return '';
+  const blocks = names.map((name) => {
+    const hist = liftHistory(name).slice(0, 6);
+    const rows = hist.map((h, i) => {
+      const top = topSet(h.ex.sets);
+      const older = hist[i + 1];
+      const diff = older ? overload(h.ex.sets, older.ex.sets) : 0;
+      const mark = !older ? '' : diff > 0 ? '<span class="good">↑</span>' : diff < 0 ? '<span class="bad">↓</span>' : '<span class="muted">=</span>';
+      return `<tr><td>${fmtShort(h.key)}</td><td>${fmtSets(h.ex.sets)}</td><td>${Math.round(e1rm(top))} ${mark}</td><td>${Math.round(volume(h.ex.sets)).toLocaleString()}</td></tr>`;
+    }).join('');
+    return `<div style="margin-top:12px"><b>${esc(name)}</b>
+      <table class="hist"><tr><th>Day</th><th>Sets</th><th>e1RM</th><th>Vol</th></tr>${rows}</table></div>`;
+  }).join('');
+  return `<section class="card"><h2>Lifts</h2>
+    <div class="small muted">e1RM = estimated one-rep max from your best set (Epley). Vol = weight × reps. ↑ = heavier best set, or same best set with more total work.</div>${blocks}</section>`;
 }
 
 function weightChart(points) {
@@ -725,6 +820,27 @@ app.addEventListener('click', (e) => {
     case 'speed-up': data.speed = clampSpeed(data.speed + 0.1); save(); render(); break;
     case 'show-all': ui.showAll = !ui.showAll; render(); break;
     case 'toggle': editDay(key, (d) => { d[b.dataset.id] = !d[b.dataset.id]; }); break;
+    case 'add-lift': {
+      const name = document.getElementById('lift-name').value.trim();
+      if (!name) { document.getElementById('lift-name').focus(); break; }
+      const known = liftNames().find((n) => n.toLowerCase() === name.toLowerCase()) || name;
+      editDay(key, (d) => { d.lift = true; d.lifts.push(exerciseFromLast(known, key)); });
+      break;
+    }
+    case 'repeat-lift': {
+      const last = lastLiftDay(key);
+      editDay(key, (d) => { d.lift = true; d.lifts = data.days[last].lifts.map((x) => exerciseFromLast(x.name, key)); });
+      toast('Copied last session. Bump what went up.');
+      break;
+    }
+    case 'add-set': editDay(key, (d) => { const ex = d.lifts[+b.dataset.lift]; const prev = ex.sets[ex.sets.length - 1]; ex.sets.push(prev ? { ...prev } : { w: 0, r: 0 }); }); break;
+    case 'del-set': editDay(key, (d) => { d.lifts[+b.dataset.lift].sets.splice(+b.dataset.set, 1); }); break;
+    case 'del-lift': {
+      const i = +b.dataset.lift; let removed;
+      editDay(key, (d) => { removed = d.lifts.splice(i, 1)[0]; });
+      toast(`Removed ${removed.name}`, () => editDay(key, (d) => { d.lifts.splice(i, 0, removed); }));
+      break;
+    }
     case 'water-up': editDay(key, (d) => { d.water = Math.min(PLAN.waterTarget, d.water + PLAN.waterStep); }); break;
     case 'water-down': editDay(key, (d) => { d.water = Math.max(0, d.water - PLAN.waterStep); }); break;
     case 'preset': {
@@ -783,6 +899,12 @@ app.addEventListener('change', (e) => {
   }
 });
 app.addEventListener('input', (e) => {
+  if (e.target.dataset.lift != null && e.target.dataset.f) {
+    // Save set numbers as you type; no re-render, so moving between fields keeps focus.
+    const t = e.target;
+    const st = data.days[ui.viewKey]?.lifts[+t.dataset.lift]?.sets[+t.dataset.set];
+    if (st) { st[t.dataset.f] = parseFloat(t.value) || 0; save(); }
+  }
   if (e.target.id === 'note') {
     // Save without re-rendering so typing isn't interrupted.
     const d = data.days[ui.viewKey] || (data.days[ui.viewKey] = blankDay());
@@ -794,6 +916,7 @@ app.addEventListener('keydown', (e) => {
   if (e.target.id === 'weight-in') app.querySelector('[data-act="save-weight"]').click();
   if (e.target.id === 'waist-in') app.querySelector('[data-act="save-waist"]').click();
   if (e.target.id === 'custom-protein') app.querySelector('[data-act="custom-meal"]').click();
+  if (e.target.id === 'lift-name') app.querySelector('[data-act="add-lift"]').click();
 });
 
 // Roll over to the new day at local midnight (and when coming back to the tab).
