@@ -143,6 +143,12 @@
   .lift-ex { background: var(--card-2); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
   .lift-ex input { min-height: 46px; background: var(--bg); }
   .chip.good { color: var(--accent); }
+  .chip-btn { min-height: 40px; padding: 0 12px; border-radius: 99px; border: 1px dashed var(--line); background: transparent; color: var(--muted); font-size: 14px; display: inline-flex; align-items: center; }
+  .chip-btn.on { border: 1px solid var(--accent); color: var(--accent); background: var(--bg); font-weight: 700; }
+  ul.safety { margin: 8px 0 0; padding-left: 18px; color: var(--warn); }
+  ul.safety li + li { margin-top: 2px; }
+  button.levelup { width: 100%; margin-top: 8px; border-color: var(--accent); color: var(--accent); }
+  .toast.rest { z-index: 9; background: var(--accent); color: var(--accent-ink); font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -215,13 +221,110 @@ const ITEM_LABELS = {
   dog: 'Dog walk (~3 mi / 1 hr)',
 };
 
+
+/* ---- Lifting program. Edit exercises, ladders and rules here; the UI reads it all. ----
+   Exercise fields:
+     id        stable key for history (same id on two days = one history, e.g. curl)
+     name      shown name
+     sets      working sets (week 1 is capped by intro.sets)
+     reps      [low, high] range, or 'amrap'
+     unit      'reps' | 'sec' | 'steps'      side: true = per side
+     cues      short coaching lines
+     ladder    key into PROGRAM.ladders (current level is stored per ladder)
+     generic   true = uses PROGRAM.generic progression when the top of the range is hit
+     levelUpAt for 'amrap': every set at or above this suggests the next ladder level
+     variants  [{ id, name, when(eq) -> bool, ...overrides }]; first matching is the default,
+               any matching one can be picked per session. skip(eq) -> message hides it.
+*/
+const PROGRAM = {
+  start: '2026-12-09',
+  firstDays: { '2026-12-09': 'A', '2026-12-11': 'B' }, // before the normal rotation starts
+  rotationFrom: '2026-12-14',
+  weekdays: { 1: 'A', 3: 'B', 5: 'C' },               // 0 = Sunday
+  intro: { until: '2026-12-13', sets: 2, note: 'Week 1: 2 sets of everything.' },
+  effort: 'Stop every working set 1–2 reps short of failure (RIR 1–2). Never go to true failure.',
+  restSec: 90,
+  restNote: 'Rest 60–90 s between sets when done as one session.',
+  safety: [
+    'Never hold a single dumbbell by its heads over your face or head.',
+    'Failed rep? Bring the weight down to your chest or shoulder. Don\'t grind.',
+    'Wipe your hands or use chalk. The dumbbell heads get slippery.',
+  ],
+  warmupFor: ['rdl', 'bss', 'press'], // one light warm-up set first
+  equipment: [
+    { id: 'bar', label: 'Pull-up bar' },
+    { id: 'light', label: 'Light dumbbell (25–30 lb)' },
+    { id: 'bands', label: 'Resistance bands' },
+    { id: 'chalk', label: 'Liquid chalk' },
+  ],
+  generic: ['Standard', 'Slower tempo (3–4 s lowering)', 'Add pauses', 'Harder variation', 'Heavier dumbbell (next buy: a single 65)'],
+  ladders: {
+    BSS: { name: 'Split squat', start: 2, steps: [
+      'Bodyweight split squat (both feet on floor)', 'Bodyweight BSS', 'Bodyweight BSS, 3 s lowering + 1 s pause',
+      'BSS, goblet with one 50', 'BSS with two 50s', 'Two 50s, 3 s lowering', 'Two 50s from a deficit (front foot on a plate/book)', 'Two 50s with 1.5 reps'] },
+    LUNGE: { name: 'Reverse lunge', start: 1, steps: ['Bodyweight', 'One 50, goblet', 'Two 50s', 'Two 50s, deficit'] },
+    STEP: { name: 'Step-up', start: 1, steps: ['One stair, bodyweight', 'One stair, one 50 goblet', 'Two stairs, one 50', 'Two stairs, two 50s'] },
+    PRESS: { name: 'Press', start: 1, steps: ['Push press', 'Push press, minimal leg drive', 'Strict press, 5–6 reps'] },
+    PUSHUP: { name: 'Push-up', start: 1, steps: ['On dumbbells', 'With 3 s lowering', 'With pause at bottom', 'Feet elevated on couch'] },
+  },
+  days: {
+    A: { name: 'Squat + Push', exercises: [
+      { id: 'goblet', name: 'Goblet squat (one 50)', sets: 4, reps: [8, 12], generic: true,
+        cues: ['3 s lowering.', 'Hold it vertically, palms cupping the top plate, elbows tucked.', 'Heels on a book if depth is an issue.'] },
+      { id: 'floorpress', name: 'Single-arm floor press (one 50, hold the handle)', sets: 4, reps: [5, 8], side: true, generic: true,
+        cues: ['Free hand spots the last rep.', 'Keep the DB over your chest, never over your face.'] },
+      { id: 'bss', name: 'Bulgarian split squat (rear foot on couch)', sets: 3, reps: [8, 10], side: true, ladder: 'BSS', cues: [] },
+      { id: 'row1', name: 'Single-arm row (one 50)', sets: 3, reps: [10, 12], side: true, generic: true, cues: [] },
+      { id: 'curl', ref: 'CURL' },
+      { id: 'suitcase', name: 'Suitcase carry', sets: 3, side: true, cues: ['Stand tall, don\'t lean toward the weight.'], variants: [
+        { id: 'walk', name: 'Suitcase carry (one 50)', reps: [40, 40], unit: 'steps', when: () => true },
+        { id: 'hold', name: 'Indoor suitcase hold (one 50)', reps: [40, 40], unit: 'sec', when: () => true },
+      ] },
+    ] },
+    B: { name: 'Hinge + Pull', exercises: [
+      { id: 'rdl', name: 'DB Romanian deadlift (two 50s)', sets: 4, reps: [8, 12], generic: true, cues: ['Brief pause at the bottom.'] },
+      { id: 'chin', name: 'Chin-ups', sets: 4, reps: 'amrap', cues: ['Palms facing you.'], variants: [
+        { id: 'chin', name: 'Chin-ups (palms facing you)', when: (eq) => eq.bar },
+        { id: 'band', name: 'Band-assisted chin-ups', when: (eq) => eq.bar && eq.bands },
+        { id: 'row', name: 'Bent-over row (two 50s)', reps: [8, 12], generic: true, cues: [], when: () => true },
+      ] },
+      { id: 'lunge', name: 'Reverse lunge', sets: 3, reps: [10, 10], side: true, ladder: 'LUNGE', cues: [] },
+      { id: 'press', name: 'Single-arm push press (one 50)', sets: 4, reps: [5, 6], side: true, ladder: 'PRESS', cues: ['3 s lowering.'] },
+      { id: 'hipthrust', name: 'DB hip thrust (shoulders on couch, one 50 on hips)', sets: 3, reps: [12, 15], generic: true, cues: ['1 s squeeze at the top.'] },
+    ] },
+    C: { name: 'Single-Leg + Volume', exercises: [
+      { id: 'stepup', name: 'Stair step-ups', sets: 4, reps: [8, 8], side: true, ladder: 'STEP', cues: [], variants: [
+        { id: 'step', name: 'Stair step-ups', when: () => true },
+        { id: 'walklunge', name: 'Walking lunges (fallback)', ladder: null, generic: true, when: () => true },
+      ] },
+      { id: 'pushup', name: 'Push-ups on the hex dumbbells', sets: 3, reps: 'amrap', ladder: 'PUSHUP', levelUpAt: 20, cues: ['Go deep at the bottom.'] },
+      { id: 'slrdl', name: 'Single-leg RDL (one 50)', sets: 3, reps: [8, 10], side: true, generic: true, cues: [] },
+      { id: 'bentrow', name: 'Bent-over row (two 50s)', sets: 4, reps: [8, 12], generic: true, cues: [] },
+      { id: 'curl', ref: 'CURL' },
+      { id: 'farmer', name: 'Farmer carry', sets: 3, cues: [], variants: [
+        { id: 'walk', name: 'Farmer carry (two 50s)', reps: [60, 60], unit: 'steps', when: () => true },
+        { id: 'hold', name: 'Indoor farmer hold (two 50s)', reps: [45, 45], unit: 'sec', when: () => true },
+      ] },
+      { id: 'pausedgoblet', name: 'Paused goblet squat (one 50)', sets: 2, reps: [10, 10], generic: true, cues: ['2 s pause at the bottom.'] },
+    ] },
+  },
+  shared: {
+    CURL: { id: 'curl', name: 'Curl', sets: 3, cues: [], variants: [
+      { id: 'light', name: 'Single-arm alternating curl (light DB, hold the steel handle)', reps: [10, 15], side: true, generic: true, when: (eq) => eq.light },
+      { id: 'band', name: 'Band curl', reps: [15, 20], generic: true, when: (eq) => eq.bands },
+      { id: 'skip', name: 'Curl', when: () => true,
+        skip: (eq) => eq.bar ? 'Biceps covered by chin-ups on Day B.' : 'Add a 25–30 lb dumbbell or bands to unlock curls.' },
+    ] },
+  },
+};
+
 /* ============================================================
    2. Storage + date helpers
    ============================================================ */
 const STORE_KEY = 'daily-tracker-v1';
 
 function blankData() {
-  return { version: 1, speed: PLAN.speedDefault, segment: PLAN.segmentDefault, days: {}, waist: {} };
+  return { version: 1, speed: PLAN.speedDefault, segment: PLAN.segmentDefault, days: {}, waist: {}, program: blankProgram() };
 }
 function blankDay() {
   return { weight: null, miles: [], lift: false, dog: false, dogMi: null, zwift: false, zwiftKj: null, water: 0, meals: [], lifts: [], note: '' };
@@ -247,8 +350,20 @@ function normalize(d) {
     const dd = Object.assign(blankDay(), v);
     dd.lifts = Array.isArray(dd.lifts) ? dd.lifts.filter((x) => x && x.name).map((x) => ({ name: String(x.name), sets: (x.sets || []).map((st) => ({ w: Number(st.w) || 0, r: Number(st.r) || 0 })) })) : [];
     dd.miles = (Array.isArray(dd.miles) ? dd.miles : []).map((m) => ({ t: Number(m.t) || 0, mi: Number(m.mi) > 0 ? Number(m.mi) : 1, set: m.set || null }));
+    if (dd.prog && typeof dd.prog === 'object') {
+      const ex = {};
+      for (const [id, lg] of Object.entries(dd.prog.ex || {})) {
+        ex[id] = { variant: lg.variant ?? null, level: lg.level ?? null, next: null, sets: (lg.sets || []).map((v) => (v == null || v === '' ? null : Number(v))) };
+      }
+      dd.prog = { day: dd.prog.day ?? null, done: !!dd.prog.done, ex };
+    } else delete dd.prog;
     out.days[k] = dd;
   }
+  const pg = d.program || {};
+  Object.assign(out.program.equipment, pg.equipment || {});
+  Object.assign(out.program.levels, pg.levels || {});
+  out.program.split = !!pg.split;
+  out.program.rest = !!pg.rest;
   for (const [k, v] of Object.entries(d.waist || {})) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number(v) > 0) out.waist[k] = Number(v);
   }
@@ -295,7 +410,7 @@ function padMiles(d) { return Math.round(d.miles.reduce((a, m) => a + (m.mi || 1
 const fmtMi = (n) => ({ 0.25: '¼', 0.5: '½', 0.75: '¾', 1.5: '1½' }[n] || String(n));
 
 function dayHasData(d) {
-  return !!d && (d.weight != null || d.miles.length || d.lift || d.lifts.length || d.dog || d.zwift || d.water || d.meals.length || (d.note || '').trim());
+  return !!d && (d.weight != null || d.miles.length || Object.values(d.prog?.ex || {}).some((x) => loggedSets(x).length) || d.lift || d.lifts.length || d.dog || d.zwift || d.water || d.meals.length || (d.note || '').trim());
 }
 function totals(d) {
   return d.meals.reduce((t, m) => ({ kcal: t.kcal + m.kcal, protein: t.protein + m.protein }), { kcal: 0, protein: 0 });
@@ -362,13 +477,14 @@ function renderToday() {
   return `
     <div class="dayhead">
       <button class="icon" data-act="prev" aria-label="Previous day">‹</button>
-      <div class="title"><b>${isToday ? 'Today' : fmtDay(key, { weekday: 'long' })}</b><span class="muted small">${fmtDay(key, { month: 'long', day: 'numeric', year: 'numeric' })}</span></div>
-      <button class="icon" data-act="next" aria-label="Next day" ${isToday ? 'disabled style="opacity:.3"' : ''}>›</button>
+      <div class="title"><b>${isToday ? 'Today' : fmtDay(key, { weekday: 'long' })}${key > todayKey() ? ' <span class="small warn">(ahead)</span>' : ''}</b><span class="muted small">${fmtDay(key, { month: 'long', day: 'numeric', year: 'numeric' })}</span></div>
+      <button class="icon" data-act="next" aria-label="Next day" ${key >= addDays(todayKey(), 7) ? 'disabled style="opacity:.3"' : ''}>›</button>
     </div>
     ${isToday ? '' : '<button class="ghost sm" data-act="go-today" style="width:100%;margin-bottom:12px">Back to today</button>'}
     ${weighCard(key, d)}
     ${padCard(key, d)}
     ${trainingCard(key, d)}
+    ${programCard(key, d)}
     ${waterCard(d)}
     ${mealsCard(d)}
     <section class="card">
@@ -450,7 +566,10 @@ function trainingCard(key, d) {
     if (id === 'zwift' && dow === 6) label = 'Zwift (optional, longer)';
     const on = !!d[id];
     let extra = '';
-    if (id === 'lift' && (on || d.lifts.length)) extra += liftLog(key, d);
+    const pday = programDayFor(key);
+    if (id === 'lift' && pday) label = `Lift: Day ${pday} · ${PROGRAM.days[pday].name}`;
+    if (id === 'lift' && (d.lifts.length || (on && !pday) || (pday && ui.freeLift))) extra += liftLog(key, d);
+    if (id === 'lift' && pday && !d.lifts.length && !ui.freeLift) extra += '<div class="sub"><button class="ghost sm" data-act="free-lift">+ Log something else</button></div>';
     if (id === 'dog') extra += `<div class="sub row" style="margin-top:6px"><input id="dog-mi" type="number" inputmode="decimal" step="0.1" placeholder="miles" value="${d.dogMi ?? ''}" style="max-width:140px"><span class="small muted">actual distance</span></div>`;
     if (id === 'zwift') {
       if (tomorrowLift) extra += '<div class="sub small warn">Lift day tomorrow: keep it easy.</div>';
@@ -463,7 +582,13 @@ function trainingCard(key, d) {
       <div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">Training</h2>
         <button class="ghost sm" data-act="show-all">${ui.showAll ? 'Just today\'s plan' : 'Show all'}</button></div>
       ${rows || '<p class="muted small">Nothing scheduled.</p>'}
+      ${nextLiftLine(key)}
     </section>`;
+}
+function nextLiftLine(key) {
+  if (programDayFor(key)) return '';
+  const n = nextProgramDay(addDays(key, 1));
+  return n ? `<div class="small muted" style="margin-top:10px">Next lift: ${fmtDay(n.key, { weekday: 'short', month: 'short', day: 'numeric' })} · Day ${n.day} (${esc(PROGRAM.days[n.day].name)})${n.key === PROGRAM.start ? ', program starts' : ''}</div>` : '';
 }
 
 /* ---- Lift log (progressive overload) ---- */
@@ -577,24 +702,37 @@ function mealsCard(d) {
     </section>`;
 }
 
+/** In split mode, the next 1–2 program sets to do at this mile marker. */
+function splitSuggestion(key) {
+  const plan = sessionPlan(key);
+  if (!plan || !prog().split) return '';
+  const d = day(key);
+  const q = setQueue(plan, d).slice(0, 2);
+  if (!q.length) return '';
+  return `<div class="lift-ex" style="margin-top:12px"><b>Lift sets for this mile</b>${q.map((x) => queueRow(x, d, key)).join('')}</div>`;
+}
+
 function askSet(key, index) {
   let kind = SET_KINDS[0].id;
   const roundNo = day(key).miles.slice(0, index).filter((m) => m.set?.kind === 'squat').length + 1;
   sheet(`
     <h2>${fmtMi(padMiles({ miles: day(key).miles.slice(0, index + 1) }))} mi logged. Quick set?</h2>
     <div class="seg" style="margin-bottom:12px">${SET_KINDS.map((k, i) => `<button data-kind="${k.id}" aria-pressed="${i === 0}">${k.label}</button>`).join('')}</div>
+    ${programDayFor(key) ? '<div class="small warn" style="margin-bottom:6px">Lift day: keep these light / optional.</div>' : ''}
     <div class="small muted" id="set-hint" style="margin-bottom:6px">Squat round ${roundNo}</div>
     <input id="set-reps" type="number" inputmode="numeric" placeholder="Reps" style="font-size:24px;margin-bottom:12px">
-    <div class="row"><button class="ghost grow" data-skip>Skip</button><button class="primary grow" data-save>Save set</button></div>`,
+    <div class="row"><button class="ghost grow" data-skip>Skip</button><button class="primary grow" data-save>Save set</button></div>
+    ${splitSuggestion(key)}`,
   (el, close) => {
     const reps = el.querySelector('#set-reps');
-    setTimeout(() => reps.focus(), 50);
+    if (!programDayFor(key)) setTimeout(() => reps.focus(), 50); // lift days: squats are optional, don't pop the keyboard
     el.querySelectorAll('[data-kind]').forEach((b) => b.onclick = () => {
       kind = b.dataset.kind;
       el.querySelectorAll('[data-kind]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       el.querySelector('#set-hint').textContent = kind === 'squat' ? `Squat round ${roundNo}` : 'Kettlebell swings';
     });
     el.querySelector('[data-skip]').onclick = close;
+    el.querySelectorAll('[data-act="prog-log"]').forEach((b) => b.onclick = () => { logProgramSet(key, b.dataset.ex, Number(b.dataset.v)); b.disabled = true; b.textContent = 'Logged ✓'; });
     const doSave = () => {
       const n = parseInt(reps.value, 10);
       if (!(n > 0)) { reps.focus(); return; }
@@ -604,6 +742,283 @@ function askSet(key, index) {
     el.querySelector('[data-save]').onclick = doSave;
     reps.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSave(); });
   });
+}
+
+/* ---- Lifting program: logic + Today card ---- */
+
+function blankProgram() {
+  const levels = {};
+  for (const [k, l] of Object.entries(PROGRAM.ladders)) levels[k] = l.start;
+  return { equipment: Object.fromEntries(PROGRAM.equipment.map((e) => [e.id, false])), levels, split: false, rest: false };
+}
+const prog = () => data.program;
+
+/** 'A' | 'B' | 'C' | null for a date, honouring a per-day override. */
+function programDayFor(key) {
+  const o = data.days[key]?.prog?.day;
+  if (o !== undefined && o !== null) return o === 'none' ? null : o;
+  if (key < PROGRAM.start) return null;
+  if (PROGRAM.firstDays[key]) return PROGRAM.firstDays[key];
+  if (key < PROGRAM.rotationFrom) return null;
+  return PROGRAM.weekdays[dateOf(key).getDay()] || null;
+}
+function nextProgramDay(fromKey) {
+  for (let i = 0; i < 14; i++) { const k = addDays(fromKey, i); const p = programDayFor(k); if (p) return { key: k, day: p }; }
+  return null;
+}
+
+/** Exercise with its variant applied, sets for this date and whether it's skipped. */
+function resolveEx(raw, key, chosen) {
+  const base = raw.ref ? { ...PROGRAM.shared[raw.ref], id: raw.id } : raw;
+  const eq = prog().equipment;
+  const options = (base.variants || []).filter((v) => v.when(eq));
+  const pickable = options.filter((v) => !v.skip);
+  let v = (chosen && pickable.find((o) => o.id === chosen)) || options[0] || null;
+  const ex = { ...base, ...(v || {}), id: base.id, variant: v ? v.id : null, options: pickable, cues: (v && v.cues) || base.cues || [] };
+  ex.unit = ex.unit || 'reps';
+  if (v && v.skip) ex.skipped = v.skip(eq);
+  if (key <= PROGRAM.intro.until) ex.sets = Math.min(ex.sets, PROGRAM.intro.sets);
+  return ex;
+}
+
+function sessionPlan(key) {
+  const dayId = programDayFor(key);
+  if (!dayId) return null;
+  const logs = data.days[key]?.prog?.ex || {};
+  return { dayId, day: PROGRAM.days[dayId], exercises: PROGRAM.days[dayId].exercises.map((raw) => resolveEx(raw, key, logs[raw.id]?.variant)) };
+}
+
+function exLog(d, ex) {
+  d.prog = d.prog || { ex: {} };
+  d.prog.ex = d.prog.ex || {};
+  const lg = d.prog.ex[ex.id] || (d.prog.ex[ex.id] = { variant: ex.variant, level: null, sets: [], next: null });
+  while (lg.sets.length < ex.sets) lg.sets.push(null);
+  return lg;
+}
+const loggedSets = (lg) => (lg?.sets || []).filter((v) => v != null);
+
+/** Most recent earlier session of this exercise with at least one logged set. */
+function lastSession(id, beforeKey) {
+  const keys = Object.keys(data.days).filter((k) => k < beforeKey && loggedSets(data.days[k].prog?.ex?.[id]).length).sort();
+  const k = keys.pop();
+  return k ? { key: k, log: data.days[k].prog.ex[id] } : null;
+}
+
+function levelInfo(ex) {
+  if (ex.ladder) {
+    const L = PROGRAM.ladders[ex.ladder];
+    const cur = prog().levels[ex.ladder] || L.start;
+    return { key: ex.ladder, cur, max: L.steps.length, label: `Level ${cur}: ${L.steps[cur - 1]}`, next: L.steps[cur] ? `Level ${cur + 1}: ${L.steps[cur]}` : null };
+  }
+  if (ex.generic) {
+    const k = 'gen:' + ex.id;
+    const cur = prog().levels[k] || 0;
+    return { key: k, cur, max: PROGRAM.generic.length - 1, label: cur ? PROGRAM.generic[cur] : null, next: PROGRAM.generic[cur + 1] || null };
+  }
+  return null;
+}
+
+function setTarget(ex) {
+  if (ex.reps === 'amrap') return 'max reps';
+  const [lo, hi] = ex.reps;
+  const range = lo === hi ? `${lo}` : `${lo}–${hi}`;
+  return `${range} ${ex.unit === 'sec' ? 's' : ex.unit === 'steps' ? 'steps' : ''}`.trim();
+}
+function prescription(ex) {
+  return `${ex.sets} × ${setTarget(ex)}${ex.side ? ' per side' : ''}`;
+}
+
+/** Value to log for the next set: what you did last time for that set, else the bottom of the range. */
+function prefill(ex, lg, key) {
+  if (lg.next != null) return lg.next;
+  const i = lg.sets.findIndex((v) => v == null);
+  const last = lastSession(ex.id, key);
+  const prev = last && last.log.variant === ex.variant ? last.log.sets.filter((v) => v != null) : [];
+  if (prev.length) return prev[Math.min(i, prev.length - 1)];
+  if (ex.reps === 'amrap') return 8;
+  return ex.reps[0];
+}
+
+/** Level up when last session hit the top of the range on every set at the current level. */
+function levelUpOffer(ex, key) {
+  const info = levelInfo(ex);
+  if (!info || !info.next) return null;
+  const last = lastSession(ex.id, key);
+  if (!last || last.log.variant !== ex.variant || last.log.level !== info.cur) return null;
+  const sets = last.log.sets;
+  if (!sets.length || sets.some((v) => v == null)) return null;
+  const top = ex.reps === 'amrap' ? ex.levelUpAt : ex.reps[1];
+  if (!top || sets.some((v) => v < top)) return null;
+  return info;
+}
+
+function sessionDone(plan, d) {
+  const ex = plan.exercises.filter((e) => !e.skipped);
+  return ex.length > 0 && ex.every((e) => { const lg = d.prog?.ex?.[e.id]; return lg && lg.sets.length >= e.sets && lg.sets.slice(0, e.sets).every((v) => v != null); });
+}
+
+/** Unlogged sets in program order: [{ ex, i }]. */
+function setQueue(plan, d) {
+  const q = [];
+  plan.exercises.filter((e) => !e.skipped).forEach((e) => {
+    const lg = d.prog?.ex?.[e.id];
+    for (let i = 0; i < e.sets; i++) if (!lg || lg.sets[i] == null) q.push({ ex: e, i });
+  });
+  return q;
+}
+
+/** Log the next set of an exercise. Returns true if that finished the session. */
+function logProgramSet(key, exId, value) {
+  let finished = false;
+  editDay(key, (d) => {
+    const plan = sessionPlan(key);
+    const ex = plan.exercises.find((e) => e.id === exId);
+    const lg = exLog(d, ex);
+    const i = lg.sets.findIndex((v) => v == null);
+    if (i < 0 || i >= ex.sets) return;
+    lg.sets[i] = value;
+    lg.variant = ex.variant;
+    lg.level = levelInfo(ex)?.cur ?? null;
+    lg.next = null;
+    if (sessionDone(plan, d) && !d.prog.done) { d.prog.done = true; d.lift = true; finished = true; }
+  });
+  if (finished) toast('Session done. Lift checked off.');
+  else startRest();
+  return finished;
+}
+
+function unitShort(ex) { return ex.unit === 'sec' ? 's' : ex.unit === 'steps' ? ' steps' : ''; }
+function stepFor(ex) { return ex.unit === 'reps' ? 1 : 5; }
+
+function programCard(key, d) {
+  const plan = sessionPlan(key);
+  if (!plan) return '';
+  const p = prog();
+  const done = sessionDone(plan, d);
+  const intro = key <= PROGRAM.intro.until ? `<div class="small warn" style="margin-top:4px">${PROGRAM.intro.note}</div>` : '';
+  const queue = setQueue(plan, d);
+  const split = p.split && queue.length ? `
+    <div class="lift-ex"><b>Split mode</b><div class="small muted">${queue.length} set${queue.length === 1 ? '' : 's'} left. Each walking-pad tap suggests the next ones.</div>
+      ${queue.slice(0, 3).map((q) => queueRow(q, d, key)).join('')}</div>` : '';
+  const cards = plan.exercises.map((ex) => exerciseCard(ex, d, key)).join('');
+  return `
+    <section class="card" id="program">
+      <div class="row"><h2 class="grow" style="margin:0">Lift: Day ${plan.dayId} · ${esc(plan.day.name)}</h2>${done ? '<span class="chip good">Done ✓</span>' : ''}</div>
+      ${intro}
+      <div class="small muted" style="margin-top:6px">${PROGRAM.effort} ${p.split ? '' : PROGRAM.restNote}</div>
+      <ul class="small safety">${PROGRAM.safety.map((s, i) => `<li>${esc(i === 2 && p.equipment.chalk ? 'Chalk up. The dumbbell heads get slippery.' : s)}</li>`).join('')}</ul>
+      ${split}
+      ${cards}
+      ${programSettings(key)}
+    </section>`;
+}
+
+function queueRow(q, d, key) {
+  const lg = d.prog?.ex?.[q.ex.id] || { sets: [], next: null };
+  const v = prefill(q.ex, { ...lg, sets: lg.sets.length ? lg.sets : [null] }, key);
+  const warm = PROGRAM.warmupFor.includes(q.ex.id) && !loggedSets(lg).length && q.i === 0 ? '<span class="small warn"> · light warm-up set first</span>' : '';
+  return `<div class="row" style="margin-top:6px"><span class="grow small">${esc(q.ex.name)} · set ${q.i + 1}${warm}</span>
+    <button class="primary sm" data-act="prog-log" data-ex="${q.ex.id}" data-v="${v}">Log ${v}${unitShort(q.ex)}</button></div>`;
+}
+
+function exerciseCard(ex, d, key) {
+  if (ex.skipped) return `<div class="lift-ex muted"><b>${esc(ex.name)}</b><div class="small">${esc(ex.skipped)}</div></div>`;
+  const lg = d.prog?.ex?.[ex.id] || { sets: Array(ex.sets).fill(null), next: null };
+  const sets = lg.sets.slice(0, ex.sets); while (sets.length < ex.sets) sets.push(null);
+  const info = levelInfo(ex);
+  const offer = levelUpOffer(ex, key);
+  const last = lastSession(ex.id, key);
+  const lastTxt = last ? `Last (${fmtShort(last.key)}${last.log.variant && last.log.variant !== ex.variant ? `, ${esc(last.log.variant)}` : ''}${last.log.level != null && ex.ladder ? `, L${last.log.level}` : ''}): ${loggedSets(last.log).join(', ')}${unitShort(ex)}` : 'First time';
+  const next = prefill(ex, { ...lg, sets }, key);
+  const allLogged = sets.every((v) => v != null);
+  const pills = sets.map((v, i) => v != null
+    ? `<button class="chip-btn on" data-act="prog-unlog" data-ex="${ex.id}" data-i="${i}" aria-label="Undo set ${i + 1}">✓ ${v}</button>`
+    : `<span class="chip-btn">Set ${i + 1}</span>`).join('');
+  const warm = PROGRAM.warmupFor.includes(ex.id) && !loggedSets(lg).length ? '<div class="small warn">Do one light warm-up set first.</div>' : '';
+  const variants = ex.options.length > 1 ? `<select data-prog-variant="${ex.id}" style="min-height:40px;font-size:14px;margin-top:6px">${ex.options.map((o) => `<option value="${o.id}" ${o.id === ex.variant ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>` : '';
+  const level = info && (info.label || ex.ladder) ? `<div class="row small" style="margin-top:4px"><span class="grow">${esc(info.label || 'Standard')}</span>
+      <button class="icon sm ghost" data-act="prog-level" data-key="${info.key}" data-dir="-1" aria-label="Level down" ${info.cur <= (ex.ladder ? 1 : 0) ? 'disabled' : ''}>‹</button>
+      <button class="icon sm ghost" data-act="prog-level" data-key="${info.key}" data-dir="1" aria-label="Level up" ${!info.next ? 'disabled' : ''}>›</button></div>` : '';
+  return `
+    <div class="lift-ex">
+      <div class="row"><b class="grow">${esc(ex.name)}</b>${allLogged ? '<span class="chip good">✓</span>' : ''}</div>
+      <div class="small">${prescription(ex)}</div>
+      ${variants}
+      ${level}
+      ${ex.cues.length ? `<div class="small muted">${ex.cues.map(esc).join(' ')}</div>` : ''}
+      ${warm}
+      <div class="small muted">${lastTxt}</div>
+      ${offer ? `<button class="sm levelup" data-act="prog-level" data-key="${offer.key}" data-dir="1">Level up → ${esc(offer.next)}</button>` : ''}
+      <div class="chips">${pills}</div>
+      ${allLogged ? '' : `<div class="row" style="margin-top:8px">
+        <button class="icon sm" data-act="prog-step" data-ex="${ex.id}" data-dir="-1" aria-label="Less">−</button>
+        <span class="num" style="min-width:56px;text-align:center;font-weight:700;font-size:20px">${next}${unitShort(ex)}</span>
+        <button class="icon sm" data-act="prog-step" data-ex="${ex.id}" data-dir="1" aria-label="More">+</button>
+        <button class="primary grow" data-act="prog-log" data-ex="${ex.id}" data-v="${next}">Log set ${sets.findIndex((v) => v == null) + 1}</button>
+      </div>`}
+    </div>`;
+}
+
+function programSettings(key) {
+  const p = prog();
+  const cur = data.days[key]?.prog?.day;
+  const toggle = (act, id, label, on) => `<button class="check${on ? ' on' : ''}" data-act="${act}" data-id="${id}" style="min-height:48px"><span class="box">${on ? '✓' : ''}</span><span class="grow small">${label}</span></button>`;
+  return `
+    <button class="ghost sm" data-act="prog-settings" style="width:100%;margin-top:12px">${ui.progSettings ? 'Hide' : 'Equipment + settings'}</button>
+    ${ui.progSettings ? `<div style="margin-top:8px">
+      <div class="small muted" style="margin-bottom:6px">Equipment I have</div>
+      ${PROGRAM.equipment.map((e) => toggle('prog-eq', e.id, esc(e.label), p.equipment[e.id])).join('')}
+      <div class="small muted" style="margin:12px 0 6px">Options</div>
+      ${toggle('prog-opt', 'split', 'Split mode: spread sets across walking-pad miles', p.split)}
+      ${toggle('prog-opt', 'rest', `Rest timer (${PROGRAM.restSec} s after each set)`, p.rest)}
+      <div class="small muted" style="margin:12px 0 6px">This day</div>
+      <select data-prog-day style="min-height:44px;font-size:15px">
+        <option value="" ${cur == null ? 'selected' : ''}>Default schedule</option>
+        ${Object.keys(PROGRAM.days).map((k) => `<option value="${k}" ${cur === k ? 'selected' : ''}>Day ${k} · ${esc(PROGRAM.days[k].name)}</option>`).join('')}
+        <option value="none" ${cur === 'none' ? 'selected' : ''}>No lift today</option>
+      </select>
+    </div>` : ''}`;
+}
+
+/* Rest timer: a small bar above the tabs, independent of render(). */
+let restTimer = null;
+function startRest() {
+  if (!prog().rest || prog().split) return;
+  stopRest();
+  const end = Date.now() + PROGRAM.restSec * 1000;
+  const el = document.createElement('div');
+  el.className = 'toast rest';
+  el.innerHTML = '<span id="rest-t"></span><button class="sm">Skip</button>';
+  el.querySelector('button').onclick = stopRest;
+  document.body.appendChild(el);
+  const tick = () => {
+    const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    el.querySelector('#rest-t').textContent = s ? `Rest ${Math.floor(s / 60)}:${pad2(s % 60)}` : 'Rest done. Next set.';
+    if (!s) { clearInterval(restTimer); restTimer = null; navigator.vibrate?.(300); setTimeout(() => el.remove(), 4000); }
+  };
+  tick();
+  restTimer = setInterval(tick, 500);
+}
+function stopRest() { clearInterval(restTimer); restTimer = null; document.querySelector('.toast.rest')?.remove(); }
+
+/** Program history rows per exercise, for the Progress tab. */
+function programProgress() {
+  const ids = []; const names = {};
+  Object.values(PROGRAM.days).forEach((dd) => dd.exercises.forEach((raw) => {
+    if (!ids.includes(raw.id)) { ids.push(raw.id); names[raw.id] = raw.ref ? PROGRAM.shared[raw.ref].name : raw.name; }
+  }));
+  const blocks = ids.map((id) => {
+    const rows = Object.keys(data.days).sort().reverse().filter((k) => loggedSets(data.days[k].prog?.ex?.[id]).length).slice(0, 6).map((k) => {
+      const lg = data.days[k].prog.ex[id];
+      const vals = loggedSets(lg);
+      const raw = Object.values(PROGRAM.days).flatMap((dd) => dd.exercises).find((x) => x.id === id);
+      const laddered = raw && raw.ladder && !(raw.variants || []).some((v) => v.id === lg.variant && v.ladder === null);
+      const lvl = typeof lg.level === 'number' ? (laddered ? `L${lg.level}` : lg.level > 0 ? `P${lg.level}` : '') : '';
+      return `<tr><td>${fmtShort(k)}</td><td>${esc([lg.variant && lg.variant !== id ? lg.variant : '', lvl].filter(Boolean).join(' '))}</td><td>${vals.join(' · ')}</td><td>${vals.reduce((a, b) => a + b, 0)}</td></tr>`;
+    }).join('');
+    return rows ? `<div style="margin-top:12px"><b>${esc(names[id])}</b><table class="hist"><tr><th>Day</th><th>Level</th><th>Sets</th><th>Total</th></tr>${rows}</table></div>` : '';
+  }).join('');
+  return blocks ? `<section class="card"><h2>Lift program</h2><div class="small muted">Last 6 sessions per exercise. L = ladder level, P = progression step (tempo, pauses, harder variation, heavier DB).</div>${blocks}</section>` : '';
 }
 
 /* ============================================================
@@ -704,6 +1119,7 @@ function renderProgress() {
       </div>
       <div class="small muted" style="margin-top:8px">Last 7 days: ${weekMiles} pad miles · ${weekDog} dog walk miles.</div>
     </section>
+    ${programProgress()}
     ${liftProgress()}
     <section class="card">
       <h2>Squat max</h2>
@@ -887,7 +1303,7 @@ app.addEventListener('click', (e) => {
   const key = ui.viewKey;
   switch (b.dataset.act) {
     case 'prev': ui.viewKey = addDays(key, -1); ui.followToday = false; render(); break;
-    case 'next': if (key < todayKey()) { ui.viewKey = addDays(key, 1); ui.followToday = ui.viewKey === todayKey(); render(); } break;
+    case 'next': if (key < addDays(todayKey(), 7)) { ui.viewKey = addDays(key, 1); ui.followToday = ui.viewKey === todayKey(); render(); } break;
     case 'go-today': ui.viewKey = todayKey(); ui.followToday = true; render(); break;
     case 'save-weight': {
       const v = parseFloat(document.getElementById('weight-in').value);
@@ -907,6 +1323,25 @@ app.addEventListener('click', (e) => {
     case 'segment': data.segment = Number(b.dataset.mi); save(); render(); break;
     case 'speed-up': data.speed = clampSpeed(data.speed + 0.1); save(); render(); break;
     case 'show-all': ui.showAll = !ui.showAll; render(); break;
+    case 'prog-log': logProgramSet(key, b.dataset.ex, Number(b.dataset.v)); break;
+    case 'prog-unlog': editDay(key, (d) => { const lg = d.prog?.ex?.[b.dataset.ex]; if (lg) { lg.sets[+b.dataset.i] = null; d.prog.done = false; } }); break;
+    case 'prog-step': {
+      const plan = sessionPlan(key); const ex = plan.exercises.find((x) => x.id === b.dataset.ex);
+      editDay(key, (d) => { const lg = exLog(d, ex); lg.next = Math.max(0, prefill(ex, lg, key) + Number(b.dataset.dir) * stepFor(ex)); });
+      break;
+    }
+    case 'prog-level': {
+      const k = b.dataset.key, L = PROGRAM.ladders[k];
+      const min = L ? 1 : 0, max = L ? L.steps.length : PROGRAM.generic.length - 1;
+      const cur = prog().levels[k] ?? (L ? L.start : 0);
+      prog().levels[k] = Math.min(max, Math.max(min, cur + Number(b.dataset.dir)));
+      save(); render();
+      break;
+    }
+    case 'prog-eq': prog().equipment[b.dataset.id] = !prog().equipment[b.dataset.id]; save(); render(); break;
+    case 'prog-opt': prog()[b.dataset.id] = !prog()[b.dataset.id]; if (prog().split || !prog().rest) stopRest(); save(); render(); break;
+    case 'prog-settings': ui.progSettings = !ui.progSettings; render(); break;
+    case 'free-lift': ui.freeLift = true; render(); break;
     case 'toggle': editDay(key, (d) => { d[b.dataset.id] = !d[b.dataset.id]; }); break;
     case 'add-lift': {
       const name = document.getElementById('lift-name').value.trim();
@@ -971,7 +1406,13 @@ function addMeal(key, p) {
 }
 
 app.addEventListener('change', (e) => {
-  if (e.target.id === 'dog-mi') {
+  if (e.target.dataset.progVariant) {
+    const id = e.target.dataset.progVariant, v = e.target.value;
+    editDay(ui.viewKey, (d) => { const ex = sessionPlan(ui.viewKey).exercises.find((x) => x.id === id); const lg = exLog(d, ex); lg.variant = v; lg.next = null; });
+  } else if (e.target.dataset.progDay !== undefined) {
+    const v = e.target.value;
+    editDay(ui.viewKey, (d) => { d.prog = d.prog || { ex: {} }; d.prog.day = v || null; });
+  } else if (e.target.id === 'dog-mi') {
     const v = parseFloat(e.target.value);
     editDay(ui.viewKey, (d) => { d.dogMi = v > 0 ? round1(v) : null; if (v > 0) d.dog = true; });
   } else if (e.target.id === 'zwift-kj') {
