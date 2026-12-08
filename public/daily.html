@@ -99,6 +99,7 @@
   .check.on .box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .check + .check, .check + .sub { margin-top: 8px; }
   .sub { padding-left: 54px; }
+  .sub + .check { margin-top: 10px; }
 
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .chip { background: var(--card-2); border-radius: 99px; padding: 4px 10px; font-size: 13px; }
@@ -223,7 +224,7 @@ function blankData() {
   return { version: 1, speed: PLAN.speedDefault, segment: PLAN.segmentDefault, days: {}, waist: {} };
 }
 function blankDay() {
-  return { weight: null, miles: [], lift: false, dog: false, zwift: false, zwiftKj: null, water: 0, meals: [], lifts: [], note: '' };
+  return { weight: null, miles: [], lift: false, dog: false, dogMi: null, zwift: false, zwiftKj: null, water: 0, meals: [], lifts: [], note: '' };
 }
 
 function load() {
@@ -450,6 +451,7 @@ function trainingCard(key, d) {
     const on = !!d[id];
     let extra = '';
     if (id === 'lift' && (on || d.lifts.length)) extra += liftLog(key, d);
+    if (id === 'dog') extra += `<div class="sub row" style="margin-top:6px"><input id="dog-mi" type="number" inputmode="decimal" step="0.1" placeholder="miles" value="${d.dogMi ?? ''}" style="max-width:140px"><span class="small muted">actual distance</span></div>`;
     if (id === 'zwift') {
       if (tomorrowLift) extra += '<div class="sub small warn">Lift day tomorrow: keep it easy.</div>';
       if (on) extra += `<div class="sub row" style="margin-top:6px"><input id="zwift-kj" type="number" inputmode="numeric" placeholder="kJ (≈ kcal)" value="${d.zwiftKj ?? ''}" style="max-width:180px"><span class="small muted">kJ ≈ kcal</span></div>`;
@@ -665,6 +667,7 @@ function renderProgress() {
   const protein = streak((k) => totals(day(k)).protein >= PLAN.proteinHit, keys);
   const weekdays = keys.filter(isWeekday);
   const miles = streak((k) => padMiles(day(k)) >= PLAN.weekdayMiles, weekdays);
+  const weekDog = Math.round(keys.slice(0, 7).reduce((a, k) => a + (day(k).dogMi || 0), 0) * 10) / 10;
   const weekMiles = Math.round(keys.slice(0, 7).reduce((a, k) => a + padMiles(day(k)), 0) * 10) / 10;
 
   // Squat max history
@@ -675,7 +678,7 @@ function renderProgress() {
   const waistKeys = Object.keys(data.waist).sort();
   const hist = keys.slice(0, 30).map((k) => {
     const d = day(k); const t = totals(d);
-    return `<tr data-day="${k}"><td>${fmtShort(k)}</td><td>${d.weight ?? ''}</td><td>${t.kcal || ''}</td><td>${t.protein || ''}</td><td>${d.water || ''}</td><td>${padMiles(d) || ''}</td></tr>`;
+    return `<tr data-day="${k}"><td>${fmtShort(k)}</td><td>${d.weight ?? ''}</td><td>${t.kcal || ''}</td><td>${t.protein || ''}</td><td>${d.water || ''}</td><td>${padMiles(d) || ''}</td><td>${d.dogMi || ''}</td></tr>`;
   }).join('');
 
   return `
@@ -699,7 +702,7 @@ function renderProgress() {
         <div class="stat"><b>${protein.cur}</b><span>protein ${PLAN.proteinHit}g+<br>best ${protein.best}</span></div>
         <div class="stat"><b>${miles.cur}</b><span>weekdays at ${PLAN.weekdayMiles} mi<br>best ${miles.best}</span></div>
       </div>
-      <div class="small muted" style="margin-top:8px">${weekMiles} pad miles in the last 7 days.</div>
+      <div class="small muted" style="margin-top:8px">Last 7 days: ${weekMiles} pad miles · ${weekDog} dog walk miles.</div>
     </section>
     ${liftProgress()}
     <section class="card">
@@ -720,7 +723,7 @@ function renderProgress() {
     </section>
     <section class="card">
       <h2>History</h2>
-      ${hist ? `<table class="hist"><tr><th>Day</th><th>lb</th><th>kcal</th><th>prot</th><th>oz</th><th>mi</th></tr>${hist}</table>
+      ${hist ? `<table class="hist"><tr><th>Day</th><th>lb</th><th>kcal</th><th>prot</th><th>oz</th><th>pad</th><th>dog</th></tr>${hist}</table>
         <div class="small muted" style="margin-top:6px">Tap a day to open it.</div>` : '<p class="muted small">Nothing logged yet.</p>'}
     </section>`;
 }
@@ -968,7 +971,10 @@ function addMeal(key, p) {
 }
 
 app.addEventListener('change', (e) => {
-  if (e.target.id === 'zwift-kj') {
+  if (e.target.id === 'dog-mi') {
+    const v = parseFloat(e.target.value);
+    editDay(ui.viewKey, (d) => { d.dogMi = v > 0 ? round1(v) : null; if (v > 0) d.dog = true; });
+  } else if (e.target.id === 'zwift-kj') {
     const v = parseInt(e.target.value, 10);
     editDay(ui.viewKey, (d) => { d.zwiftKj = v > 0 ? v : null; });
   } else if (e.target.id === 'import-file' && e.target.files[0]) {
