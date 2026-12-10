@@ -38,12 +38,12 @@ const CONTACT = 'mailto:caleb@madtown.today?subject=Town%20Square%20Labs';
 const TOWNS: { domain: string; place: string; live: boolean }[] = [
   { domain: 'madtown.today', place: 'Madison, Wisconsin', live: true },
   { domain: 'medcity.today', place: 'Rochester, Minnesota', live: true },
-  { domain: 'wisco.today', place: 'All of Wisconsin', live: false },
-  { domain: 'mke.today', place: 'Milwaukee', live: false },
-  { domain: 'bronzeville.today', place: 'Bronzeville, Milwaukee', live: false },
-  { domain: 'sawdust.today', place: 'Eau Claire and the Chippewa Valley', live: false },
-  { domain: 'galesburg.today', place: 'Galesburg, Illinois', live: false },
-  { domain: 'snakealley.today', place: 'Burlington, Iowa', live: false },
+  { domain: 'wisco.today', place: 'All of Wisconsin', live: true },
+  { domain: 'mke.today', place: 'Milwaukee', live: true },
+  { domain: 'bronzeville.today', place: 'Bronzeville, Milwaukee', live: true },
+  { domain: 'sawdust.today', place: 'Eau Claire and the Chippewa Valley', live: true },
+  { domain: 'galesburg.today', place: 'Galesburg, Illinois', live: true },
+  { domain: 'snakealley.today', place: 'Burlington, Iowa', live: true },
 ];
 
 export default function TownSquareLabs() {
@@ -200,8 +200,8 @@ export default function TownSquareLabs() {
               <span className="label">From the lab</span>
               <div className="brief">
                 <b>More towns</b>
-                <span className="label st">Building</span>
-                <p>Six new .today sites are built and getting ready to launch.</p>
+                <span className="label st">Next</span>
+                <p>Want one for your town? Get in touch.</p>
               </div>
               <div className="brief">
                 <b>Dungeon Garden</b>
