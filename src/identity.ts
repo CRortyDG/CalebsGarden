@@ -33,7 +33,14 @@ export const person = {
     'Kubernetes and Terraform',
     'Tabletop role-playing game tools',
   ],
-  sameAs: [site.github],
+  // Caleb's company. Same @id as the Organization on townsquare.software, so the two sites connect.
+  worksFor: {
+    '@type': 'Organization',
+    '@id': 'https://townsquare.software/#org',
+    name: 'Town Square Labs',
+    url: 'https://townsquare.software/',
+  },
+  sameAs: [site.github, 'https://townsquare.software/about'],
 };
 
 export const website = {

@@ -1,14 +1,9 @@
 import type { Metadata, Viewport } from 'next';
-import { Archivo, Fraunces, Source_Serif_4 } from 'next/font/google';
-import './tsl.css';
+import { CONTACT, TslChrome, ldJson, organization } from './chrome';
 
 // Town Square Labs, Caleb's company. Served at townsquare.software (see next.config.ts).
 // Copy rule: short, plain, only things Caleb would say out loud. Partners and
 // deals stay unnamed here.
-
-const display = Fraunces({ subsets: ['latin'], axes: ['opsz'], style: ['normal', 'italic'], variable: '--tsl-display' });
-const body = Source_Serif_4({ subsets: ['latin'], weight: ['400', '600'], variable: '--tsl-body' });
-const label = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--tsl-label' });
 
 const description = 'Town Square Labs makes daily local sites: madtown.today and the .today network. Independent software company in Madison, Wisconsin.';
 
@@ -32,8 +27,6 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: '#c7571f' };
 
-const CONTACT = 'mailto:caleb@madtown.today?subject=Town%20Square%20Labs';
-
 /** The .today towns. Mirrors madtowntoday lib/today-network.ts; flip `live` when a town launches. */
 const TOWNS: { domain: string; place: string; live: boolean }[] = [
   { domain: 'madtown.today', place: 'Madison, Wisconsin', live: true },
@@ -48,37 +41,8 @@ const TOWNS: { domain: string; place: string; live: boolean }[] = [
 
 export default function TownSquareLabs() {
   return (
-    <div className={`tsl ${display.variable} ${body.variable} ${label.variable}`}>
-      <div className="strip">
-        <div className="page label">
-          <span>Independent software company</span>
-          <a href="#contact">Work with us &rarr;</a>
-        </div>
-      </div>
-
-      <div className="page">
-        <header className="mast">
-          <div className="ear">
-            <span className="label">Today&rsquo;s forecast</span>
-            <b>Neighborly</b>
-            350+ people each morning
-          </div>
-          <h1 className="name">
-            Town Square<i>LABS</i>
-          </h1>
-          <div className="ear r">
-            <span className="label">Est. 2026</span>
-            <b>Vol. 1, No. 1</b>
-            Madison, Wisconsin
-          </div>
-        </header>
-        <nav className="sections label" aria-label="Sections">
-          <a href="#flagship">Flagship</a>
-          <a href="#network">The network</a>
-          <a href="#for">Who it&rsquo;s for</a>
-          <a href="#contact">Classifieds</a>
-        </nav>
-
+    <TslChrome home>
+      <script type="application/ld+json" dangerouslySetInnerHTML={ldJson({ '@context': 'https://schema.org', ...organization })} />
         <main>
           <section className="front">
             <div>
@@ -172,7 +136,7 @@ export default function TownSquareLabs() {
                 there. We start with someone local who knows the place.
               </p>
               <p>
-                <a href="https://wisco.today/network">See the map &rarr;</a>
+                <a href="https://townsquare.today">See the map &rarr;</a>
               </p>
             </div>
           </section>
@@ -221,14 +185,6 @@ export default function TownSquareLabs() {
             </div>
           </section>
         </main>
-
-        <footer className="label">
-          <span>&copy; 2026 Town Square Labs LLC</span>
-          <span>
-            Founded by Caleb &middot; <a href="https://calebs.garden">calebs.garden</a>
-          </span>
-        </footer>
-      </div>
-    </div>
+    </TslChrome>
   );
 }

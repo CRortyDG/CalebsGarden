@@ -442,3 +442,19 @@
 .tsl .fig {
   margin: 0;
 }
+
+/* about page */
+.tsl a.name {
+  display: block;
+  text-decoration: none;
+}
+.tsl .about-front {
+  grid-template-columns: 1fr;
+}
+.tsl .about-front .deck {
+  max-width: 34em;
+}
+.tsl .person .links {
+  font-size: 13px;
+  margin-top: 16px;
+}

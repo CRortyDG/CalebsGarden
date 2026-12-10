@@ -15,6 +15,10 @@ const nextConfig: NextConfig = {
         { source: '/favicon.ico', has: [{ type: 'host', value: TSL_HOST }], destination: '/tsl/favicon.ico' },
         { source: '/apple-touch-icon.png', has: [{ type: 'host', value: TSL_HOST }], destination: '/tsl/apple-touch-icon.png' },
         { source: '/manifest.webmanifest', has: [{ type: 'host', value: TSL_HOST }], destination: '/tsl/manifest.webmanifest' },
+        { source: '/about', has: [{ type: 'host', value: TSL_HOST }], destination: '/tsl/about' },
+        // Its own robots.txt and sitemap, so search engines index the company pages under its own name.
+        { source: '/robots.txt', has: [{ type: 'host', value: TSL_HOST }], destination: '/tsl/robots.txt' },
+        { source: '/sitemap.xml', has: [{ type: 'host', value: TSL_HOST }], destination: '/tsl/sitemap.xml' },
       ],
       afterFiles: [{ source: '/daily', destination: '/daily.html' }],
       fallback: [],
@@ -25,6 +29,8 @@ const nextConfig: NextConfig = {
       // One address for the company page.
       { source: '/tsl', has: [{ type: 'host', value: 'calebs.garden' }], destination: `https://${TSL_HOST}/`, permanent: false },
       { source: '/tsl', has: [{ type: 'host', value: TSL_HOST }], destination: '/', permanent: false },
+      { source: '/tsl/about', has: [{ type: 'host', value: 'calebs.garden' }], destination: `https://${TSL_HOST}/about`, permanent: false },
+      { source: '/tsl/about', has: [{ type: 'host', value: TSL_HOST }], destination: '/about', permanent: false },
     ];
   },
   async headers() {
