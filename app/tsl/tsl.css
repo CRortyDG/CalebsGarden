@@ -458,23 +458,3 @@
   font-size: 13px;
   margin-top: 16px;
 }
-.tsl .pull {
-  margin: 0;
-  padding: 32px 0 30px;
-  border-bottom: 1px solid var(--ink);
-  text-align: center;
-}
-.tsl .pull blockquote {
-  margin: 0 auto 14px;
-  max-width: 22em;
-  font-family: var(--display);
-  font-weight: 800;
-  font-size: clamp(28px, 4vw, 46px);
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-}
-.tsl .pull blockquote em {
-  font-style: italic;
-  font-weight: 500;
-  color: var(--accent);
-}

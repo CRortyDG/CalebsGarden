@@ -85,13 +85,6 @@ export default function About() {
           </div>
         </section>
 
-        <figure className="pull">
-          <blockquote>
-            Most platforms want 1 million users. I want <em>1,000 users, 1,000 times.</em>
-          </blockquote>
-          <figcaption className="label">Caleb Rortvedt, Founder</figcaption>
-        </figure>
-
         <section className="row3 people" id="people">
           <div className={SAM ? 'person' : 'person wide'} id="caleb">
             <span className="label">Founder</span>
