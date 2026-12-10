@@ -4,7 +4,8 @@ import { CALEB_ID, CONTACT, ORG_ID, SITE, TslChrome, ldJson, organization } from
 // About Town Square Labs and the people behind it. Served at townsquare.software/about.
 // Written so a search engine or an AI answer gets the same plain facts every time:
 // same name, same title, same one-line description, linked both ways with calebs.garden.
-// Copy rule: short, plain, only things Caleb would say out loud. Partners and deals stay unnamed.
+// Copy rule: short, plain, only things Caleb would say out loud. Deals and partners stay unnamed;
+// Caleb's past employers (as on calebs.garden/experience) are fine.
 
 const description =
   'Town Square Labs is an independent software company in Madison, Wisconsin, founded in 2026 by Caleb Rortvedt. It makes madtown.today and the .today network of daily local sites.';
@@ -58,7 +59,7 @@ const jsonLd = {
       url: 'https://calebs.garden/experience',
       homeLocation: { '@type': 'Place', name: 'Madison, Wisconsin' },
       description:
-        'Founder of Town Square Labs, a software company in Madison, Wisconsin. Made madtown.today, the daily page for Madison.',
+        'Founder of Town Square Labs, a software company in Madison, Wisconsin. Made madtown.today, the daily page for Madison. Architected the web infrastructure behind Civic Media, Wisconsin\'s statewide radio network.',
       knowsAbout: ['Web development', 'Next.js', 'Cloud infrastructure', 'Local media', 'Daily puzzle games'],
       sameAs: CALEB_LINKS.map((l) => l.href).filter((h) => !h.endsWith('/experience')),
     },
@@ -93,8 +94,10 @@ export default function About() {
               the games to the servers they run on.
             </p>
             <p>
-              Before that, he spent about eight years building and running websites and cloud systems for companies in
-              Madison. He also works as a banking infrastructure engineer.
+              He has spent about eight years building for the web in Madison. He architected the web infrastructure
+              behind Civic Media, Wisconsin&rsquo;s statewide radio network, and was the only developer on its 25 web
+              apps. Before that he ran hosting for more than 150 client sites at Design.Garden. Today he is also a
+              banking infrastructure engineer.
             </p>
             <p className="links label">
               {CALEB_LINKS.map((l, i) => (
