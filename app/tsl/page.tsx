@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Archivo, Fraunces, Source_Serif_4 } from 'next/font/google';
 import './tsl.css';
 
-// Town Square Labs, Caleb's company. Lives here until it has its own domain.
+// Town Square Labs, Caleb's company. Served at townsquare.software (see next.config.ts).
 // Copy rule: short, plain, only things Caleb would say out loud. Partners and
 // deals stay unnamed here.
 
@@ -16,9 +16,8 @@ export const metadata: Metadata = {
   title: { absolute: 'Town Square Labs' },
   description,
   icons: { icon: '/tsl/beaker.svg' },
-  openGraph: { type: 'website', title: 'Town Square Labs', description, url: '/tsl' },
-  // Kept out of search until it moves to its own domain.
-  robots: { index: false, follow: true },
+  alternates: { canonical: 'https://townsquare.software/' },
+  openGraph: { type: 'website', title: 'Town Square Labs', description, url: 'https://townsquare.software/' },
 };
 
 const CONTACT = 'mailto:caleb@madtown.today?subject=Town%20Square%20Labs';
