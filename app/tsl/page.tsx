@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Archivo, Fraunces, Source_Serif_4 } from 'next/font/google';
 import './tsl.css';
 
@@ -15,10 +15,22 @@ const description = 'Town Square Labs makes daily local sites: madtown.today and
 export const metadata: Metadata = {
   title: { absolute: 'Town Square Labs' },
   description,
-  icons: { icon: '/tsl/beaker.svg' },
+  applicationName: 'Town Square Labs',
+  // Its own home screen name and beaker icon, not the garden's.
+  manifest: '/tsl/manifest.webmanifest',
+  icons: {
+    icon: [
+      { url: '/tsl/beaker.svg', type: 'image/svg+xml' },
+      { url: '/tsl/favicon-32.png', sizes: '32x32', type: 'image/png' },
+    ],
+    apple: { url: '/tsl/apple-touch-icon.png', sizes: '180x180' },
+  },
+  appleWebApp: { title: 'Town Square Labs' },
   alternates: { canonical: 'https://townsquare.software/' },
   openGraph: { type: 'website', title: 'Town Square Labs', description, url: 'https://townsquare.software/' },
 };
+
+export const viewport: Viewport = { themeColor: '#c7571f' };
 
 const CONTACT = 'mailto:caleb@madtown.today?subject=Town%20Square%20Labs';
 

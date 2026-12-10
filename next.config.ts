@@ -9,7 +9,13 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       // townsquare.software is Town Square Labs' own domain: its front page is /tsl.
-      beforeFiles: [{ source: '/', has: [{ type: 'host', value: TSL_HOST }], destination: '/tsl' }],
+      beforeFiles: [
+        { source: '/', has: [{ type: 'host', value: TSL_HOST }], destination: '/tsl' },
+        // Its own icons and home screen name, for browsers that ask for the default paths.
+        { source: '/favicon.ico', has: [{ type: 'host', value: TSL_HOST }], destination: '/tsl/favicon.ico' },
+        { source: '/apple-touch-icon.png', has: [{ type: 'host', value: TSL_HOST }], destination: '/tsl/apple-touch-icon.png' },
+        { source: '/manifest.webmanifest', has: [{ type: 'host', value: TSL_HOST }], destination: '/tsl/manifest.webmanifest' },
+      ],
       afterFiles: [{ source: '/daily', destination: '/daily.html' }],
       fallback: [],
     };
