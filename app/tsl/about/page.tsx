@@ -59,7 +59,7 @@ const jsonLd = {
       url: 'https://calebs.garden/experience',
       homeLocation: { '@type': 'Place', name: 'Madison, Wisconsin' },
       description:
-        'Founder of Town Square Labs, a software company in Madison, Wisconsin. Made madtown.today, the daily page for Madison. Architected the web infrastructure behind Civic Media, Wisconsin\'s statewide radio network.',
+        'Founder of Town Square Labs, a software company in Madison, Wisconsin. Made madtown.today, the daily page for Madison. As the only developer at Civic Media, Wisconsin\'s statewide radio network, built the one platform that runs all 25 of its sites.',
       knowsAbout: ['Web development', 'Next.js', 'Cloud infrastructure', 'Local media', 'Daily puzzle games'],
       sameAs: CALEB_LINKS.map((l) => l.href).filter((h) => !h.endsWith('/experience')),
     },
@@ -94,10 +94,11 @@ export default function About() {
               the games to the servers they run on.
             </p>
             <p>
-              He has spent about eight years building for the web in Madison. He architected the web infrastructure
-              behind Civic Media, Wisconsin&rsquo;s statewide radio network, and was the only developer on its 25 web
-              apps. Before that he ran hosting for more than 150 client sites at Design.Garden. Today he is also a
-              banking infrastructure engineer.
+              He has spent about eight years building for the web in Madison. As the only developer at Civic
+              Media, Wisconsin&rsquo;s statewide radio network, he built the one platform that runs all 25 of its
+              sites. Before that he
+              ran hosting for more than 150 client sites at Design.Garden. Today he is also a banking infrastructure
+              engineer.
             </p>
             <p className="links label">
               {CALEB_LINKS.map((l, i) => (
