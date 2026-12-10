@@ -16,19 +16,22 @@ export const metadata: Metadata = {
   openGraph: { type: 'profile', title: 'About Town Square Labs', description, url: `${SITE}/about` },
 };
 
-/** Caleb's public profiles. Add LinkedIn here once Caleb shares the URL. */
+/** Caleb's public profiles (also his sameAs in the structured data). */
 const CALEB_LINKS: { label: string; href: string }[] = [
   { label: 'calebs.garden', href: 'https://calebs.garden' },
   { label: 'Work history', href: 'https://calebs.garden/experience' },
+  { label: 'LinkedIn', href: 'https://www.linkedin.com/in/calebrortvedt/' },
   { label: 'GitHub', href: 'https://github.com/CRortyDG' },
 ];
 
-/**
- * Second founder. Stays null (and off the page and out of the structured data)
- * until Caleb confirms name, title and bio and says it can go public.
- */
+/** Co-founder. Caleb OK'd listing her 2026-12-10. Her LinkedIn is private, so no links. */
 type Founder = { name: string; title: string; bio: string; links: { label: string; href: string }[] };
-const SAM = null as Founder | null;
+const SAM = {
+  name: 'Sam Friemuth',
+  title: 'Co-founder',
+  bio: 'Sam co-founded Town Square Labs with Caleb in 2026.',
+  links: [],
+} as Founder | null;
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -44,7 +47,7 @@ const jsonLd = {
     },
     {
       ...organization,
-      ...(SAM ? { founders: [{ '@id': CALEB_ID }, { '@type': 'Person', name: SAM.name, jobTitle: SAM.title }] } : {}),
+      ...(SAM ? { founder: [{ '@id': CALEB_ID }, { '@type': 'Person', name: SAM.name, jobTitle: SAM.title, worksFor: { '@id': ORG_ID } }] } : {}),
     },
     {
       '@type': 'Person',
@@ -91,8 +94,7 @@ export default function About() {
             </p>
             <p>
               Before that, he spent about eight years building and running websites and cloud systems for companies in
-              Madison, including hosting for more than 150 client sites. Today he also runs cloud infrastructure at a
-              banking startup.
+              Madison. He also works as a banking infrastructure engineer.
             </p>
             <p className="links label">
               {CALEB_LINKS.map((l, i) => (
