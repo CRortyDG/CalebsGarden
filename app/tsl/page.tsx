@@ -43,7 +43,7 @@ export default async function TownSquareLabs() {
   const live = towns.filter((t) => t.live);
   const playedYesterday = towns.reduce((sum, t) => sum + (t.counts?.yesterday ?? 0), 0);
   return (
-    <TslChrome home people={mt?.yesterday}>
+    <TslChrome home people={playedYesterday || mt?.yesterday}>
       <script type="application/ld+json" dangerouslySetInnerHTML={ldJson({ '@context': 'https://schema.org', ...organization })} />
         <main>
           <section className="front">
@@ -82,10 +82,10 @@ export default async function TownSquareLabs() {
             </div>
             <div>
               <span className="label">By the numbers</span>
-              {mt?.regulars ? (
+              {mt ? (
                 <>
-                  <div className="big">{fmt(mt.regulars)}</div>
-                  <p>regulars, here three or more days a week, with no advertising behind it.</p>
+                  <div className="big">{fmt(mt.yesterday)}</div>
+                  <p>people opened it yesterday, with no advertising behind it.</p>
                 </>
               ) : (
                 <>
@@ -98,8 +98,8 @@ export default async function TownSquareLabs() {
               <span className="label">The box score</span>
               <div className="tbl">
                 <div>
-                  <span>{mt ? 'People yesterday' : 'Daily visitors'}</span>
-                  <b>{mt ? fmt(mt.yesterday) : '350+'}</b>
+                  <span>{mt?.regulars ? 'Regulars, here 3+ days a week' : 'Daily visitors'}</span>
+                  <b>{mt?.regulars ? fmt(mt.regulars) : '350+'}</b>
                 </div>
                 <div>
                   <span>{mt ? 'Games played yesterday' : 'Games played a day'}</span>
