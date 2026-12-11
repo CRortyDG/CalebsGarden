@@ -41,7 +41,8 @@ export default async function TownSquareLabs() {
   // madtown's own numbers; null keeps the typed-in December copy below.
   const mt = towns.find((t) => t.domain === 'madtown.today')?.counts ?? null;
   const live = towns.filter((t) => t.live);
-  const playedYesterday = towns.reduce((sum, t) => sum + (t.counts?.yesterday ?? 0), 0);
+  // A network total only when every live town's feed answered, so one slow feed never undercounts it.
+  const playedYesterday = live.every((t) => t.counts) ? live.reduce((sum, t) => sum + (t.counts?.yesterday ?? 0), 0) : 0;
   return (
     <TslChrome home people={playedYesterday || mt?.yesterday}>
       <script type="application/ld+json" dangerouslySetInnerHTML={ldJson({ '@context': 'https://schema.org', ...organization })} />
