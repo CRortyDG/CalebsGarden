@@ -3,7 +3,13 @@
 // shows the costs without the counts.
 
 export type MadtownDay = { date: string; visitors: number; returning: number | null; gamesFinished: number };
-export type MadtownStats = { updated: string; visitorsSinceLaunch: number; days: MadtownDay[] };
+export type MadtownStats = {
+  updated: string;
+  visitorsSinceLaunch: number;
+  days: MadtownDay[];
+  /** People here 3+ of the last 7 days, and everyone here that week (snapshot v2; older feeds leave it out). */
+  regulars?: { date: string; regularDays: number; regulars: number; weekBrowsers: number };
+};
 
 export const MADTOWN_STATS_URL = process.env.MADTOWN_STATS_URL ?? 'https://madtown.today/api/public-stats';
 export const REVALIDATE_SECONDS = 43200;
