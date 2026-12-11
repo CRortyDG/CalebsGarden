@@ -44,7 +44,7 @@ export function TslChrome({
   children,
 }: {
   home: boolean;
-  /** madtown's people yesterday, live; left out it reads the typed-in "350+ each morning". */
+  /** People across the .today towns yesterday, live; left out it reads the typed-in "350+ each morning". */
   people?: number;
   children: ReactNode;
 }) {
@@ -64,7 +64,7 @@ export function TslChrome({
           <div className="ear">
             <span className="label">Today&rsquo;s forecast</span>
             <b>Neighborly</b>
-            {people ? `${people.toLocaleString('en-US')} people yesterday` : '350+ people each morning'}
+            {people ? `${people.toLocaleString('en-US')} people played yesterday` : '350+ people each morning'}
           </div>
           {home ? (
             <h1 className="name">

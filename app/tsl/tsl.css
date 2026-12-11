@@ -365,6 +365,23 @@
   font-size: 16px;
   color: var(--muted);
 }
+/* one concrete case per section, set like a pull note */
+.tsl .line p.eg {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dotted var(--ink);
+  font-size: 15px;
+  color: var(--ink);
+}
+.tsl .line p.eg b {
+  font-family: var(--label);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.tsl .note.aside {
+  margin: 14px 0 0;
+}
 @media (max-width: 820px) {
   .tsl .lines {
     grid-template-columns: 1fr;

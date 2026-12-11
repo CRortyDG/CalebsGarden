@@ -41,9 +41,10 @@ export default async function TownSquareLabs() {
   // madtown's own numbers; null keeps the typed-in December copy below.
   const mt = towns.find((t) => t.domain === 'madtown.today')?.counts ?? null;
   const live = towns.filter((t) => t.live);
-  const playedYesterday = towns.reduce((sum, t) => sum + (t.counts?.yesterday ?? 0), 0);
+  // A network total only when every live town's feed answered, so one slow feed never undercounts it.
+  const playedYesterday = live.every((t) => t.counts) ? live.reduce((sum, t) => sum + (t.counts?.yesterday ?? 0), 0) : 0;
   return (
-    <TslChrome home people={mt?.yesterday}>
+    <TslChrome home people={playedYesterday || mt?.yesterday}>
       <script type="application/ld+json" dangerouslySetInnerHTML={ldJson({ '@context': 'https://schema.org', ...organization })} />
         <main>
           <section className="front">
@@ -82,10 +83,10 @@ export default async function TownSquareLabs() {
             </div>
             <div>
               <span className="label">By the numbers</span>
-              {mt?.regulars ? (
+              {mt ? (
                 <>
-                  <div className="big">{fmt(mt.regulars)}</div>
-                  <p>regulars, here three or more days a week, with no advertising behind it.</p>
+                  <div className="big">{fmt(mt.yesterday)}</div>
+                  <p>people opened it yesterday, with no advertising behind it.</p>
                 </>
               ) : (
                 <>
@@ -98,8 +99,8 @@ export default async function TownSquareLabs() {
               <span className="label">The box score</span>
               <div className="tbl">
                 <div>
-                  <span>{mt ? 'People yesterday' : 'Daily visitors'}</span>
-                  <b>{mt ? fmt(mt.yesterday) : '350+'}</b>
+                  <span>{mt?.regulars ? 'Regulars, here 3+ days a week' : 'Daily visitors'}</span>
+                  <b>{mt?.regulars ? fmt(mt.regulars) : '350+'}</b>
                 </div>
                 <div>
                   <span>{mt ? 'Games played yesterday' : 'Games played a day'}</span>
@@ -141,20 +142,18 @@ export default async function TownSquareLabs() {
                       ) : (
                         <b>{t.domain}</b>
                       )}
-                      <span className="where">
-                        {t.place}
-                        {t.counts ? <> &middot; {fmt(t.counts.yesterday)} yesterday</> : null}
-                      </span>
+                      <span className="where">{t.place}</span>
                     </span>
-                    <span className={t.live ? 'label st on' : 'label st'}>{t.live ? 'Live' : 'Coming soon'}</span>
+                    <span className={t.live ? 'label st on' : 'label st'}>
+                      {!t.live ? 'Coming soon' : t.fresh ? 'New' : 'Live'}
+                    </span>
                   </li>
                 ))}
               </ul>
               {checked && (
                 <p className="note">
-                  {live.length} of {towns.length} live
-                  {playedYesterday > 0 ? <> &middot; {fmt(playedYesterday)} people played across them yesterday</> : null}
-                  {' '}&middot; checked hourly
+                  {playedYesterday > 0 ? <>{fmt(playedYesterday)} people played across the network yesterday &middot; </> : null}
+                  {live.length} towns live, the newest opened December 2026
                 </p>
               )}
             </div>
@@ -175,16 +174,28 @@ export default async function TownSquareLabs() {
               <span className="label">Section A</span>
               <h3>Local media</h3>
               <p>Put our daily games and questions on your site. Your readers play them on your page.</p>
+              <p className="eg">
+                <b>For example:</b> madtown&rsquo;s daily games already run inside a Madison publication&rsquo;s own
+                pages, with a link back to the rest.
+              </p>
             </div>
             <div className="line">
               <span className="label">Section B</span>
               <h3>Sponsors</h3>
               <p>Your name on a game people play every morning. No banner ads, just &ldquo;made possible by.&rdquo;</p>
+              <p className="eg">
+                <b>For example:</b> a local design studio puts its name under madtown&rsquo;s Chair Stack, played a few
+                hundred times every morning. Sponsors book by the month.
+              </p>
             </div>
             <div className="line">
               <span className="label">Section C</span>
               <h3>Cities and civic groups</h3>
               <p>Reach people where they already are each day, and hear back from them.</p>
+              <p className="eg">
+                <b>For example:</b> put a city question in the question of the day, and see how the town
+                answered.
+              </p>
             </div>
           </section>
 
@@ -196,17 +207,15 @@ export default async function TownSquareLabs() {
                 <span className="label st">Next</span>
                 <p>Want one for your town? Get in touch.</p>
               </div>
-              <div className="brief">
-                <b>Dungeon Garden</b>
-                <span className="label st">Playtesting</span>
-                <p>A companion for in-person tabletop games: a shared TV and phones for players.</p>
-              </div>
+              <p className="note aside">
+                Also in the lab: Dungeon Garden, a companion for in-person tabletop games. Playtesting.
+              </p>
             </div>
             <div id="contact">
               <div className="wanted">
                 <span className="label">Classifieds</span>
-                <div className="w">Help wanted.</div>
-                <p>Have a town worth building for? Newsrooms, sponsors, cities and local groups welcome.</p>
+                <div className="w">Partners wanted.</div>
+                <p>Newsrooms, sponsors, cities and local groups: tell us about your town and we&rsquo;ll write back.</p>
                 <a className="label" href={CONTACT}>
                   Get in touch
                 </a>
