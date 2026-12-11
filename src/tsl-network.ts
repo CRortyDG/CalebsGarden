@@ -6,14 +6,15 @@
 
 /** The .today towns. Mirrors madtowntoday lib/today-network.ts (STATE_HUBS + NETWORK_SITES),
  *  less medcity.today, hidden here while nobody maintains it (c, 2026-12-11). */
-export const TSL_TOWNS: { domain: string; place: string }[] = [
+/** `fresh`: launched December 2026; shown as New rather than with its own small early numbers. */
+export const TSL_TOWNS: { domain: string; place: string; fresh?: boolean }[] = [
   { domain: 'madtown.today', place: 'Madison, Wisconsin' },
-  { domain: 'wisco.today', place: 'All of Wisconsin' },
-  { domain: 'mke.today', place: 'Milwaukee' },
-  { domain: 'bronzeville.today', place: 'Bronzeville, Milwaukee' },
-  { domain: 'sawdust.today', place: 'Eau Claire and the Chippewa Valley' },
-  { domain: 'galesburg.today', place: 'Galesburg, Illinois' },
-  { domain: 'snakealley.today', place: 'Burlington, Iowa' },
+  { domain: 'wisco.today', place: 'All of Wisconsin', fresh: true },
+  { domain: 'mke.today', place: 'Milwaukee', fresh: true },
+  { domain: 'bronzeville.today', place: 'Bronzeville, Milwaukee', fresh: true },
+  { domain: 'sawdust.today', place: 'Eau Claire and the Chippewa Valley', fresh: true },
+  { domain: 'galesburg.today', place: 'Galesburg, Illinois', fresh: true },
+  { domain: 'snakealley.today', place: 'Burlington, Iowa', fresh: true },
 ];
 
 export type TownCounts = {
@@ -26,7 +27,7 @@ export type TownCounts = {
   regulars: number | null;
 };
 
-export type TownRow = { domain: string; place: string; live: boolean; counts: TownCounts | null };
+export type TownRow = { domain: string; place: string; fresh?: boolean; live: boolean; counts: TownCounts | null };
 
 export type TslNetwork = {
   towns: TownRow[];
