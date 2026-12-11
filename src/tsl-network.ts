@@ -4,10 +4,10 @@
 // lib/today-network-stats.ts). A site whose feed is down but whose robots.txt answers still
 // counts as up, just without numbers. Read at most hourly; any failure is null, never a throw.
 
-/** The .today towns. Mirrors madtowntoday lib/today-network.ts (STATE_HUBS + NETWORK_SITES). */
+/** The .today towns. Mirrors madtowntoday lib/today-network.ts (STATE_HUBS + NETWORK_SITES),
+ *  less medcity.today, hidden here while nobody maintains it (c, 2026-12-11). */
 export const TSL_TOWNS: { domain: string; place: string }[] = [
   { domain: 'madtown.today', place: 'Madison, Wisconsin' },
-  { domain: 'medcity.today', place: 'Rochester, Minnesota' },
   { domain: 'wisco.today', place: 'All of Wisconsin' },
   { domain: 'mke.today', place: 'Milwaukee' },
   { domain: 'bronzeville.today', place: 'Bronzeville, Milwaukee' },
