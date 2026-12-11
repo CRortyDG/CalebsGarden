@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import { CONTACT, TslChrome, ldJson, organization } from './chrome';
+import { getTslNetwork } from '@/tsl-network';
+
+// Rebuilt at most hourly; the numbers come live from each town's public stats (src/tsl-network.ts).
+export const revalidate = 3600;
 
 // Town Square Labs, Caleb's company. Served at townsquare.software (see next.config.ts).
 // Copy rule: short, plain, only things Caleb would say out loud. Partners and
@@ -27,21 +31,19 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: '#c7571f' };
 
-/** The .today towns. Mirrors madtowntoday lib/today-network.ts; flip `live` when a town launches. */
-const TOWNS: { domain: string; place: string; live: boolean }[] = [
-  { domain: 'madtown.today', place: 'Madison, Wisconsin', live: true },
-  { domain: 'medcity.today', place: 'Rochester, Minnesota', live: true },
-  { domain: 'wisco.today', place: 'All of Wisconsin', live: true },
-  { domain: 'mke.today', place: 'Milwaukee', live: true },
-  { domain: 'bronzeville.today', place: 'Bronzeville, Milwaukee', live: true },
-  { domain: 'sawdust.today', place: 'Eau Claire and the Chippewa Valley', live: true },
-  { domain: 'galesburg.today', place: 'Galesburg, Illinois', live: true },
-  { domain: 'snakealley.today', place: 'Burlington, Iowa', live: true },
-];
+const fmt = (n: number) => n.toLocaleString('en-US');
+/** "2026-12-10" -> "Dec 10", read as a calendar day (no time zone shift). */
+const day = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export default function TownSquareLabs() {
+export default async function TownSquareLabs() {
+  const { towns, checked } = await getTslNetwork();
+  // madtown's own numbers; null keeps the typed-in December copy below.
+  const mt = towns.find((t) => t.domain === 'madtown.today')?.counts ?? null;
+  const live = towns.filter((t) => t.live);
+  const playedYesterday = towns.reduce((sum, t) => sum + (t.counts?.yesterday ?? 0), 0);
   return (
-    <TslChrome home>
+    <TslChrome home people={mt?.yesterday}>
       <script type="application/ld+json" dangerouslySetInnerHTML={ldJson({ '@context': 'https://schema.org', ...organization })} />
         <main>
           <section className="front">
@@ -80,19 +82,28 @@ export default function TownSquareLabs() {
             </div>
             <div>
               <span className="label">By the numbers</span>
-              <div className="big">350+</div>
-              <p>people open it every day, with no advertising behind it.</p>
+              {mt?.regulars ? (
+                <>
+                  <div className="big">{fmt(mt.regulars)}</div>
+                  <p>regulars, here three or more days a week, with no advertising behind it.</p>
+                </>
+              ) : (
+                <>
+                  <div className="big">350+</div>
+                  <p>people open it every day, with no advertising behind it.</p>
+                </>
+              )}
             </div>
             <div>
               <span className="label">The box score</span>
               <div className="tbl">
                 <div>
-                  <span>Daily visitors</span>
-                  <b>350+</b>
+                  <span>{mt ? 'People yesterday' : 'Daily visitors'}</span>
+                  <b>{mt ? fmt(mt.yesterday) : '350+'}</b>
                 </div>
                 <div>
-                  <span>Games played a day</span>
-                  <b>800+</b>
+                  <span>{mt ? 'Games played yesterday' : 'Games played a day'}</span>
+                  <b>{mt?.games != null ? fmt(mt.games) : '800+'}</b>
                 </div>
                 <div>
                   <span>Ad spend</span>
@@ -103,7 +114,15 @@ export default function TownSquareLabs() {
                   <b>Locals</b>
                 </div>
               </div>
-              <p className="note">December 2026</p>
+              <p className="note">
+                {mt ? (
+                  <>
+                    {day(mt.date)}, live from <a href="https://madtown.today/stats">madtown.today/stats</a>
+                  </>
+                ) : (
+                  'December 2026'
+                )}
+              </p>
             </div>
           </section>
 
@@ -112,7 +131,7 @@ export default function TownSquareLabs() {
               <span className="label">The .today network</span>
               <h2>One page a day, town by town</h2>
               <ul className="towns">
-                {TOWNS.map((t) => (
+                {towns.map((t) => (
                   <li key={t.domain}>
                     <span>
                       {t.live ? (
@@ -122,12 +141,22 @@ export default function TownSquareLabs() {
                       ) : (
                         <b>{t.domain}</b>
                       )}
-                      <span className="where">{t.place}</span>
+                      <span className="where">
+                        {t.place}
+                        {t.counts ? <> &middot; {fmt(t.counts.yesterday)} yesterday</> : null}
+                      </span>
                     </span>
                     <span className={t.live ? 'label st on' : 'label st'}>{t.live ? 'Live' : 'Coming soon'}</span>
                   </li>
                 ))}
               </ul>
+              {checked && (
+                <p className="note">
+                  {live.length} of {towns.length} live
+                  {playedYesterday > 0 ? <> &middot; {fmt(playedYesterday)} people played across them yesterday</> : null}
+                  {' '}&middot; checked hourly
+                </p>
+              )}
             </div>
             <div>
               <span className="label">How a town starts</span>

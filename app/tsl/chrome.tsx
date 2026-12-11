@@ -38,7 +38,16 @@ export const organization = {
   ],
 };
 
-export function TslChrome({ home, children }: { home: boolean; children: ReactNode }) {
+export function TslChrome({
+  home,
+  people,
+  children,
+}: {
+  home: boolean;
+  /** madtown's people yesterday, live; left out it reads the typed-in "350+ each morning". */
+  people?: number;
+  children: ReactNode;
+}) {
   // On the home page the nav jumps within the page; elsewhere it goes back to it.
   const at = (id: string) => (home ? `#${id}` : `/#${id}`);
   return (
@@ -55,7 +64,7 @@ export function TslChrome({ home, children }: { home: boolean; children: ReactNo
           <div className="ear">
             <span className="label">Today&rsquo;s forecast</span>
             <b>Neighborly</b>
-            350+ people each morning
+            {people ? `${people.toLocaleString('en-US')} people yesterday` : '350+ people each morning'}
           </div>
           {home ? (
             <h1 className="name">
