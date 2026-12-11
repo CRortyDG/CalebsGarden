@@ -59,7 +59,7 @@ const jsonLd = {
       url: 'https://calebs.garden/experience',
       homeLocation: { '@type': 'Place', name: 'Madison, Wisconsin' },
       description:
-        'Founder of Town Square Labs, a software company in Madison, Wisconsin. Made madtown.today, the daily page for Madison. As the only developer at Civic Media, Wisconsin\'s statewide radio network, built the one platform that runs all 25 of its sites.',
+        'Founder of Town Square Labs, a software company in Madison, Wisconsin. Has built local software meant to travel since giggly in 2025. Made madtown.today, the daily page for Madison, which proved it works. As the only developer at Civic Media, Wisconsin\'s statewide radio network, built the one platform that runs all 25 of its sites.',
       knowsAbout: ['Web development', 'Next.js', 'Cloud infrastructure', 'Local media', 'Daily puzzle games'],
       sameAs: CALEB_LINKS.map((l) => l.href).filter((h) => !h.endsWith('/experience')),
     },
@@ -90,8 +90,9 @@ export default function About() {
             <span className="label">Founder</span>
             <h2>Caleb Rortvedt</h2>
             <p>
-              Caleb started Town Square Labs in 2026, after madtown.today took off. He builds the products himself, from
-              the games to the servers they run on.
+              Caleb has been building local software meant to travel since giggly in 2025. madtown.today proved it
+              works, so he started Town Square Labs to bring it to more towns. He builds the products himself, from the
+              games to the servers they run on.
             </p>
             <p>
               He has spent about eight years building for the web in Madison. As the only developer at Civic
