@@ -6,7 +6,7 @@ type Sealed = { v: 1; iv: string; ct: string };
 type State = 'opening' | 'open' | 'locked';
 
 const FONTS =
-  'https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Fraunces:ital,opsz,wght@0,9..144,700;0,9..144,800;1,9..144,700&family=Silkscreen&family=Yellowtail&display=swap';
+  'https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Fraunces:ital,opsz,wght@0,9..144,700;0,9..144,800;1,9..144,700&family=Instrument+Sans:wght@400;600&family=Newsreader:opsz,wght@6..72,300;6..72,400&family=Silkscreen&family=Yellowtail&display=swap';
 
 const PAPER = '#faf3e6';
 
